@@ -1,0 +1,26 @@
+{
+  "version": "2026.4",
+  "policies": {
+    "TRAI_QUIET_HOURS_POLICY": {
+      "enabled": true,
+      "allowed_start_hour_ist": 8,
+      "allowed_end_hour_ist": 19,
+      "timezone": "Asia/Kolkata",
+      "regulation": "TRAI TCCCPR & RBI Fair Practices Code Section 4.2",
+      "description": "Outbound collection calls are strictly prohibited before 08:00 IST and at or after 19:00 (7:00 PM) IST.",
+      "override_requires_roles": ["compliance_officer", "admin"]
+    },
+    "WHATSAPP_MESSAGING_POLICY": {
+      "max_reminders_per_customer_per_day": 3,
+      "require_opt_in": true,
+      "require_hmac_v3_signature": true,
+      "template_namespace": "finpulse_collections_v2"
+    },
+    "COLLECTION_REPORTING_POLICY": {
+      "business_timezone": "Asia/Kolkata",
+      "utc_offset_minutes": 330,
+      "counted_payment_statuses": ["SETTLED"],
+      "excluded_payment_statuses": ["REVERSED", "FAILED", "PENDING"]
+    }
+  }
+}
