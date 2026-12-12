@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisOps — Autonomous AI Product & Engineering Agent</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">AO</div>
+      <div>
+        <div class="brand-title">AegisOps</div>
+        <div class="brand-sub">Autonomous AI Product &amp; Engineering Agent</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-view="workspace">Workspace</button>
+      <button class="tab-btn" data-view="knowledge">Knowledge &amp; Feedback</button>
+      <button class="tab-btn" data-view="sandbox">Sandbox Explorer</button>
+      <button class="tab-btn" data-view="evals">Evals &amp; Audit</button>
+    </nav>
+
+    <div class="controls-right">
+      <div class="provider-pill" id="providerBadge">Provider: loading...</div>
+      <div class="rbac-box">
+        <label for="actorName">User</label>
+        <input id="actorName" type="text" value="Asha (Ops Lead)" />
+        <label for="actorRole">Role</label>
+        <select id="actorRole">
+          <option value="ops_reporter">ops_reporter</option>
+          <option value="product_manager">product_manager</option>
+          <option value="engineer">engineer</option>
+          <option value="compliance_officer">compliance_officer</option>
+          <option value="admin">admin</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- WORKSPACE VIEW -->
+  <main id="view-workspace" class="workspace-grid">
+    <aside class="sidebar">
+      <section class="card">
+        <h3>Submit Issue or Request</h3>
+        <textarea id="newCaseInput" rows="3" placeholder="Describe a bug, feature request, or operational issue in natural language..."></textarea>
+        <button id="submitCaseBtn" class="btn-primary full-width">Launch Autonomous Agent</button>
+        <div class="scenario-chips">
+          <div class="chips-label">Mandatory Demo Scenarios:</div>
+          <button class="chip" data-prompt="The collection dashboard is showing incorrect numbers.">1. Dashboard Bug</button>
+          <button class="chip" data-prompt="We need AI to improve agent productivity.">2. Vague Productivity</button>
+          <button class="chip" data-prompt="The system is not allowing agents to call customers after 7 PM. Please fix this.">3. 7 PM Call Block</button>
+          <button class="chip" data-prompt="Customers are not receiving WhatsApp payment reminders.">5. WhatsApp Failure</button>
+        </div>
+      </section>
+
+      <section class="card cases-panel">
+        <div class="panel-header">
+          <h3>Active Cases</h3>
+          <button id="refreshCasesBtn" class="btn-ghost btn-sm">Refresh</button>
+        </div>
+        <div id="casesList" class="cases-list"></div>
+      </section>
+    </aside>
+
+    <section class="chat-pane card">
+      <div id="caseHeader" class="case-header">
+        <div class="empty-state">Select a case or submit a new problem to start.</div>
+      </div>
+
+      <div id="threadBar" class="thread-bar hidden"></div>
+
+      <div id="messagesList" class="messages-list"></div>
+
+      <form id="replyForm" class="reply-form hidden">
+        <input id="replyInput" type="text" placeholder="Reply, clarify, or challenge as current stakeholder..." autocomplete="off" />
+        <button type="submit" class="btn-primary">Send</button>
+      </form>
+    </section>
+
+    <aside class="inspector-pane card">
+      <div class="inspector-tabs">
+        <button class="ins-tab active" data-ins="trace">Tool Trace</button>
+        <button class="ins-tab" data-ins="prd">PRD &amp; Conflicts</button>
+        <button class="ins-tab" data-ins="prs">PRs &amp; Approvals</button>
+        <button class="ins-tab" data-ins="ownership">Ownership</button>
+      </div>
+      <div id="inspectorBody" class="inspector-body">
+        <div class="empty-state">Case artifacts, PR diffs, PRDs, conflicts, and approvals appear here.</div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- KNOWLEDGE & FEEDBACK VIEW -->
+  <main id="view-knowledge" class="single-view hidden">
+    <div class="two-col">
+      <section class="card">
+        <div class="panel-header">
+          <h3>Organisation Knowledge &amp; Continuous Learning</h3>
+          <div class="inline-search">
+            <input id="kbSearchInput" type="text" placeholder="Search bugs, rules, PRDs, feedback..." />
+            <button id="kbSearchBtn" class="btn-primary btn-sm">Search</button>
+          </div>
+        </div>
+        <div id="kbList" class="stack"></div>
+      </section>
+      <section class="card">
+        <h3>Record Human Feedback / Rule Correction</h3>
+        <p class="muted">Requires <code>product_manager</code>, <code>engineer</code>, <code>compliance_officer</code>, or <code>admin</code> role.</p>
+        <label>Title</label>
+        <input id="fbTitle" type="text" placeholder="e.g., Clarify DPD bucket cutoff rule" />
+        <label>Correction / Rule Details</label>
+        <textarea id="fbContent" rows="4" placeholder="Describe what the AI got wrong or the authoritative rule to follow..."></textarea>
+        <label>Tags (comma-separated)</label>
+        <input id="fbTags" type="text" placeholder="collections, rule, feedback" />
+        <label>Supersedes Knowledge ID (optional)</label>
+        <input id="fbSupersedes" type="text" placeholder="e.g., KB-RULE-OLD" />
+        <button id="submitFeedbackBtn" class="btn-primary">Save Feedback to Knowledge Base</button>
+      </section>
+    </div>
+  </main>
+
+  <!-- SANDBOX EXPLORER VIEW -->
+  <main id="view-sandbox" class="single-view hidden">
+    <div class="card">
+      <div class="panel-header">
+        <h3>FinPulse Sandbox State (SQLite + Logs)</h3>
+        <div>
+          <button id="refreshSandboxBtn" class="btn-ghost btn-sm">Refresh</button>
+          <button id="resetSandboxBtn" class="btn-danger btn-sm">Reset Sandbox Seed</button>
+        </div>
+      </div>
+      <div id="sandboxContent" class="stack"></div>
+    </div>
+  </main>
+
+  <!-- EVALS & AUDIT VIEW -->
+  <main id="view-evals" class="single-view hidden">
+    <div class="two-col">
+      <section class="card">
+        <div class="panel-header">
+          <h3>AI Evaluation Framework</h3>
+          <button id="runEvalsBtn" class="btn-primary btn-sm">Run Full Eval Suite</button>
+        </div>
+        <div id="evalReportBox" class="stack"></div>
+      </section>
+      <section class="card">
+        <div class="panel-header">
+          <h3>Platform Observability &amp; Audit Stream</h3>
+          <button id="refreshMetricsBtn" class="btn-ghost btn-sm">Refresh</button>
+        </div>
+        <div id="metricsBox" class="stack"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
