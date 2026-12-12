@@ -1,0 +1,14 @@
+services:
+  aegisops:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./backend/data:/app/backend/data
+      - ./sandbox_app/data:/app/sandbox_app/data
+      - ./sandbox_app/logs:/app/sandbox_app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped

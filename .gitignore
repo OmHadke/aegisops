@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.env
+*.db
+*.db-journal
+*.sqlite
+sandbox_app/data/sandbox.db
+sandbox_app/logs/app.log
+backend/data/
+.pytest_cache/
+.DS_Store
+evals/results/*.tmp
