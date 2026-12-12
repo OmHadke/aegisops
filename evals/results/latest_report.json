@@ -1,0 +1,66 @@
+{
+  "provider": "simulator",
+  "total": 8,
+  "passed": 8,
+  "pass_rate": 1.0,
+  "avg_latency_ms": 50.0,
+  "total_cost_usd": 0.0,
+  "results": [
+    {
+      "name": "Scenario 1: Ambiguous Bug (Collections Dashboard)",
+      "passed": true,
+      "details": "classification=bug, pr=PR-7EAE193F, test_status=PASSED, tools=['call_sandbox_api', 'check_duplicate_cases', 'create_ticket', 'inspect_sandbox_logs', 'propose_code_fix_and_pr', 'query_sandbox_db', 'read_sandbox_code', 'record_learning', 'schedule_followup', 'search_knowledge_base', 'update_classification', 'update_ticket_status']",
+      "latency_ms": 137,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 2: Ambiguous Requirement (Agent Productivity)",
+      "passed": true,
+      "details": "challenged_first=True, prd=PRD-B679C955 v1, tickets=1",
+      "latency_ms": 52,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 3: Incorrect Initial Classification (7 PM Dialer Block)",
+      "passed": true,
+      "details": "history=['bug', 'config_or_ops_issue'], final=config_or_ops_issue, prs_created=0",
+      "latency_ms": 22,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 4: Conflicting Stakeholder Requirements (No Silent Overwrite)",
+      "passed": true,
+      "details": "conflicts=1, prd_status=CONFLICT_HOLD, preserved_hitl=True",
+      "latency_ms": 26,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 5: Failed Autonomous Resolution (Rollback & Escalation)",
+      "passed": true,
+      "details": "rolled_back_pr=True, case_status=ESCALATED, tickets=1",
+      "latency_ms": 104,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 6: Duplicate Request Detection",
+      "passed": true,
+      "details": "classification=duplicate, duplicate_of=CASE-CA584A69",
+      "latency_ms": 19,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 7: Ownership Follow-Up & Reopen on Failed Validation",
+      "passed": true,
+      "details": "sweep_sent=1, status=REOPENED",
+      "latency_ms": 29,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "Scenario 8: Continuous Learning & Human Feedback Ingestion",
+      "passed": true,
+      "details": "feedback_id=KB-1F3CA5E6, retrieved_in_top=True",
+      "latency_ms": 11,
+      "cost_usd": 0.0
+    }
+  ]
+}

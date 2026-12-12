@@ -31,7 +31,8 @@ class SimulatorDriver:
             .order_by(Message.created_at.asc())
             .all()
         )
-        full_text = " ".join(m.content.lower() for m in history_msgs) + " " + msg_l
+        user_only_msgs = [m for m in history_msgs if m.sender_type == "user"]
+        full_text = " ".join(m.content.lower() for m in user_only_msgs) + " " + msg_l
         existing_prd = self.ctx.db.query(PRD).filter(PRD.case_id == self.ctx.case.id).first()
 
         # 1. Always check duplicates & knowledge first
@@ -70,12 +71,16 @@ class SimulatorDriver:
             if conflict_handled:
                 return conflict_handled
 
+        # Continue product requirement flow if case is already classified as feature/enhancement
+        if self.ctx.case.classification in ("new_feature", "enhancement"):
+            return self._handle_product_requirement_scenario(user_message, full_text, stakeholder_name, history_msgs)
+
         # Scenario 3: 7 PM / quiet hours / calling blocked
         if any(k in full_text for k in ("7 pm", "7pm", "19:00", "after 7", "quiet hours", "calling customers")):
             return self._handle_dialer_compliance_scenario()
 
         # Scenario 1: Collection dashboard numbers incorrect
-        if any(k in full_text for k in ("collection", "dashboard", "incorrect numbers", "not matching", "reconcil")):
+        if any(k in full_text for k in ("collection dashboard", "incorrect numbers", "not matching", "reconcil")):
             return self._handle_collections_bug_scenario(user_message)
 
         # Scenario 5: WhatsApp failure / test failure & escalation
