@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from backend.agent.followups import run_followup_sweep, validate_case_delivery
 from backend.agent.orchestrator import run_agent_turn
+from backend.core.auth import authenticate, issue_token, verify_token
 from backend.core.config import settings
 from backend.core.rbac import RBACError, parse_role, require_permission
 from backend.db.models import (
@@ -40,15 +41,40 @@ def get_session():
         yield db
 
 
-def _actor_from_headers(
-    x_user_name: str | None = Header(default="Operations User"),
-    x_user_role: str | None = Header(default="ops_reporter"),
-) -> tuple[str, str]:
-    try:
-        role = parse_role(x_user_role)
-    except RBACError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    return (x_user_name or "Operations User"), role.value
+def _actor_from_headers(authorization: str | None = Header(default=None)) -> tuple[str, str]:
+    """Identity comes from a signed bearer token; role is bound server-side."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    claims = verify_token(authorization.split(" ", 1)[1].strip())
+    if not claims:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return claims["display"], claims["role"]
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@router.post("/auth/login")
+def login(req: LoginRequest):
+    user = authenticate(req.username, req.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return {"token": issue_token(user), "name": user["display"], "role": user["role"]}
+
+
+PRIVILEGED_VIEW_ROLES = {"product_manager", "engineer", "compliance_officer", "admin"}
+
+
+def _check_case_access(db: Session, actor: str, role: str, case: Case) -> None:
+    """ops_reporter may only touch cases they reported; other roles may see all."""
+    if role in PRIVILEGED_VIEW_ROLES or case.reporter_name == actor:
+        return
+    record_audit(db, case_id=case.id, actor=actor, actor_role=role,
+                 event_type="RBAC_DENIED", action="case:access_other_user", details={})
+    db.commit()
+    raise HTTPException(status_code=403, detail="You do not have access to this case")
 
 
 def _check_perm(db: Session, actor: str, role: str, perm: str, case_id: str | None = None) -> None:
@@ -147,7 +173,10 @@ def list_cases(
 ):
     actor, role = actor_info
     _check_perm(db, actor, role, "case:view")
-    cases = db.query(Case).order_by(Case.updated_at.desc()).all()
+    q = db.query(Case)
+    if role not in PRIVILEGED_VIEW_ROLES:
+        q = q.filter(Case.reporter_name == actor)
+    cases = q.order_by(Case.updated_at.desc()).all()
     out = []
     for c in cases:
         pending_aprs = (
@@ -187,7 +216,7 @@ def create_case(
 ):
     actor, role = actor_info
     _check_perm(db, actor, role, "case:create")
-    reporter = req.reporter_name or actor
+    reporter = actor  # never trust a client-supplied reporter
     title = req.title or (req.description[:72] + ("..." if len(req.description) > 72 else ""))
 
     case = Case(
@@ -232,6 +261,7 @@ def get_case_detail(
     case = db.query(Case).filter(Case.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
+    _check_case_access(db, actor, role, case)
 
     threads = (
         db.query(ConversationThread)
@@ -435,6 +465,7 @@ def create_thread(
     case = db.query(Case).filter(Case.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
+    _check_case_access(db, actor, role, case)
     thr = ConversationThread(
         id=new_id("THR"),
         case_id=case_id,
@@ -459,6 +490,7 @@ def post_message(
     case = db.query(Case).filter(Case.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
+    _check_case_access(db, actor, role, case)
 
     stakeholder_name = req.stakeholder_name or actor
     stakeholder_role = req.stakeholder_role or role
@@ -651,6 +683,7 @@ def validate_delivery(
     case = db.query(Case).filter(Case.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
+    _check_case_access(db, actor, role, case)
     return validate_case_delivery(
         db, case=case, validator_name=actor, validator_role=role, passed=req.passed, note=req.note
     )
@@ -733,7 +766,8 @@ def get_metrics(
     actor_info: tuple[str, str] = Depends(_actor_from_headers),
 ):
     actor, role = actor_info
-    _check_perm(db, actor, role, "case:view")
+    if role not in PRIVILEGED_VIEW_ROLES:
+        raise HTTPException(status_code=403, detail="Platform metrics are restricted.")
     total_tokens_in = db.query(func.coalesce(func.sum(AuditLog.tokens_in), 0)).scalar() or 0
     total_tokens_out = db.query(func.coalesce(func.sum(AuditLog.tokens_out), 0)).scalar() or 0
     total_cost = db.query(func.coalesce(func.sum(AuditLog.cost_usd), 0.0)).scalar() or 0.0
@@ -770,7 +804,10 @@ def get_metrics(
 
 
 @router.get("/sandbox/overview")
-def sandbox_overview():
+def sandbox_overview(actor_info: tuple[str, str] = Depends(_actor_from_headers)):
+    _, role = actor_info
+    if role not in ("engineer", "admin", "compliance_officer"):
+        raise HTTPException(status_code=403, detail="Sandbox data is restricted to engineering/compliance roles.")
     seed_sandbox_data(db_path=settings.sandbox_db_path, log_path=DEFAULT_LOG_PATH)
     conn = get_connection(settings.sandbox_db_path)
     try:
@@ -804,7 +841,7 @@ def reset_sandbox(actor_info: tuple[str, str] = Depends(_actor_from_headers)):
 
 
 @router.get("/evals/latest")
-def get_latest_eval_report():
+def get_latest_eval_report(actor_info: tuple[str, str] = Depends(_actor_from_headers)):
     report_path = settings.root_dir / "evals" / "results" / "latest_report.json"
     if not report_path.exists():
         return {"status": "not_run_yet", "report": None}

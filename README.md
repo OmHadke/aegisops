@@ -39,7 +39,7 @@ cp .env.example .env
 # Run FinPulse sandbox unit tests (7 tests)
 python3 -m unittest discover -s sandbox_app/tests -v
 
-# Run AegisOps platform & RBAC/security integration tests (4 tests)
+# Run AegisOps platform, auth & RBAC/security integration tests (12 tests)
 python3 -m unittest discover -s tests -v
 
 # Run the 8-scenario AI Evaluation Framework (writes evals/results/latest_report.{json,md})
@@ -50,7 +50,7 @@ python3 -m evals.run_evals
 ```bash
 uvicorn backend.main:app --reload --port 8000
 ```
-Open **http://localhost:8000** in your browser.
+Open **http://localhost:8000** and log in (demo users: `asha`/`ravi` = ops_reporter `ops-demo`, `priya` = product_manager `pm-demo`, `eng` = engineer `eng-demo`, `comp` = compliance_officer `comp-demo`, `admin` = `admin-demo`). Set `AUTH_SECRET` and `AUTH_USERS_JSON` in `.env` for anything beyond a local demo.
 
 ---
 
@@ -81,4 +81,4 @@ Then visit **http://localhost:8000**.
 - `frontend/` — Multi-panel Control-Plane SPA (Intake & Multi-Thread Chat, Tool Trace, PRD & Conflict Workbench, PR Diff Review, Ownership & Validation, Knowledge, Evals).
 - `evals/` — Automated 8-scenario AI evaluation suite and saved reports.
 - `tests/` — Platform security, RBAC, and rollback integration tests.
-- `docs/` — Architecture ([ARCHITECTURE.md](file:///home/omhadke/Documents/WebDev/z/A6/docs/ARCHITECTURE.md)), Decision Log ([DECISION_LOG.md](file:///home/omhadke/Documents/WebDev/z/A6/docs/DECISION_LOG.md)), Known Limitations ([LIMITATIONS.md](file:///home/omhadke/Documents/WebDev/z/A6/docs/LIMITATIONS.md)), and Demo Script ([DEMO_SCRIPT.md](file:///home/omhadke/Documents/WebDev/z/A6/docs/DEMO_SCRIPT.md)).
+- `docs/` — Architecture ([ARCHITECTURE.md](docs/ARCHITECTURE.md)), Decision Log ([DECISION_LOG.md](docs/DECISION_LOG.md)), Known Limitations ([LIMITATIONS.md](docs/LIMITATIONS.md)), and Demo Script ([DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)).

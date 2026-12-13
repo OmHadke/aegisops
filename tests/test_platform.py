@@ -8,8 +8,11 @@ _TMP_DB = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _TMP_DB.close()
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP_DB.name}"
 os.environ["LLM_PROVIDER"] = "simulator"
+os.environ["AUTH_SECRET"] = "test-secret"
 
 from fastapi.testclient import TestClient
+
+from backend.core.auth import headers_for
 
 from backend.agent.tools import ToolExecutionContext, build_tool_registry
 from backend.db.models import Case
@@ -68,13 +71,13 @@ class TestAegisOpsPlatform(unittest.TestCase):
     def test_rbac_blocks_ops_from_approving_pr_and_allows_engineer(self):
         r = self.client.post(
             "/api/cases",
-            headers={"X-User-Name": "Asha", "X-User-Role": "ops_reporter"},
+            headers=headers_for("Asha", "ops_reporter"),
             json={"description": "The collection dashboard is showing incorrect numbers."},
         )
         self.assertEqual(r.status_code, 200)
         case_id = r.json()["case_id"]
 
-        detail = self.client.get(f"/api/cases/{case_id}").json()
+        detail = self.client.get(f"/api/cases/{case_id}", headers=headers_for("Eng On-call", "engineer")).json()
         self.assertEqual(detail["case"]["classification"], "bug")
         aprs = [a for a in detail["approvals"] if a["action_type"] == "MERGE_PR"]
         self.assertTrue(aprs)
@@ -83,7 +86,7 @@ class TestAegisOpsPlatform(unittest.TestCase):
         # Ops reporter must be blocked with 403
         r_deny = self.client.post(
             f"/api/approvals/{apr_id}/decide",
-            headers={"X-User-Name": "Asha", "X-User-Role": "ops_reporter"},
+            headers=headers_for("Asha", "ops_reporter"),
             json={"decision": "APPROVED", "note": "Trying unauthorized merge"},
         )
         self.assertEqual(r_deny.status_code, 403)
@@ -91,7 +94,7 @@ class TestAegisOpsPlatform(unittest.TestCase):
         # Engineer succeeds
         r_ok = self.client.post(
             f"/api/approvals/{apr_id}/decide",
-            headers={"X-User-Name": "Vikram", "X-User-Role": "engineer"},
+            headers=headers_for("Vikram", "engineer"),
             json={"decision": "APPROVED", "note": "LGTM"},
         )
         self.assertEqual(r_ok.status_code, 200)
@@ -103,12 +106,12 @@ class TestAegisOpsPlatform(unittest.TestCase):
 
         r = self.client.post(
             "/api/cases",
-            headers={"X-User-Name": "Neha", "X-User-Role": "ops_reporter"},
+            headers=headers_for("Neha", "ops_reporter"),
             json={"description": "Customers are not receiving WhatsApp payment reminders."},
         )
         self.assertEqual(r.status_code, 200)
         case_id = r.json()["case_id"]
-        detail = self.client.get(f"/api/cases/{case_id}").json()
+        detail = self.client.get(f"/api/cases/{case_id}", headers=headers_for("Eng On-call", "engineer")).json()
 
         self.assertEqual(detail["case"]["status"], "ESCALATED")
         rolled_back_prs = [p for p in detail["pull_requests"] if p["status"] == "ROLLED_BACK"]
