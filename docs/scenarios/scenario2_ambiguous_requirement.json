@@ -1,0 +1,1875 @@
+{
+  "turn1": {
+    "message_id": "MSG-178F7699",
+    "reply": "### Challenging the Request Before Writing a PRD\n\n\"Improve agent productivity with AI\" is too broad to build safely without guessing. From `agent_metrics` and `product_capabilities.md`, I observed two concrete bottlenecks today:\n- **Post-call wrap-up:** Agents average **94s/call** (~38% of shift) manually picking 18 disposition codes and typing Promise-to-Pay (PTP) notes.\n- **QA coverage:** Supervisors only audit **2.5%** of calls.\n\nBefore I draft the PRD, please clarify:\n1. Which workflow is the primary priority \u2014 **AI call wrap-up/disposition co-pilot** or **automated QA scoring**?\n2. Should AI **auto-submit** CRM updates/customer messages, or require **agent confirmation (HITL)**?\n3. What target metric defines success (e.g., reduce wrap-up time by 50%, improve collection rate)?",
+    "classification": "new_feature",
+    "classification_confidence": 0.91,
+    "case_status": "INVESTIGATING",
+    "provider": "simulator",
+    "model": "simulator-v1",
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 3,
+    "trace": [
+      {
+        "tool": "check_duplicate_cases",
+        "args": {
+          "query": "We need AI to improve agent productivity."
+        },
+        "result": {
+          "matches": []
+        }
+      },
+      {
+        "tool": "search_knowledge_base",
+        "args": {
+          "query": "We need AI to improve agent productivity.",
+          "limit": 4
+        },
+        "result": {
+          "count": 4,
+          "items": [
+            {
+              "id": "KB-DOC-001",
+              "kind": "product_doc",
+              "title": "FinPulse Collections & Dialer Existing Capabilities",
+              "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+              "tags": [
+                "dialer",
+                "productivity",
+                "wrap-up",
+                "qa",
+                "whatsapp",
+                "collections",
+                "reports"
+              ],
+              "source": "sandbox_app/docs/product_capabilities.md",
+              "confidence": 0.95,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 12.541
+            },
+            {
+              "id": "KB-PRD-019",
+              "kind": "historical_prd",
+              "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+              "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+              "tags": [
+                "reports",
+                "download",
+                "csv",
+                "export",
+                "collections"
+              ],
+              "source": "Product Archive HIST-PRD-019",
+              "confidence": 0.9,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 3.318
+            },
+            {
+              "id": "KB-BUG-001",
+              "kind": "resolved_bug",
+              "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+              "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+              "tags": [
+                "collections",
+                "dashboard",
+                "settled",
+                "timezone",
+                "reconciliation"
+              ],
+              "source": "Postmortem PM-2026-08",
+              "confidence": 0.95,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 2.554
+            },
+            {
+              "id": "KB-RULE-003",
+              "kind": "business_rule",
+              "title": "WhatsApp Meta BSP v3_strict Security Policy",
+              "content": "Production WhatsApp reminders require v3_strict HMAC-SHA256 signing using WA_GATEWAY_V3_SECRET provisioned by Infra/BSP team. Code changes must NEVER bypass HMAC verification or silently downgrade v3_strict to v2_legacy.",
+              "tags": [
+                "whatsapp",
+                "hmac",
+                "v3_strict",
+                "bsp",
+                "infra",
+                "secret"
+              ],
+              "source": "Security & Messaging Architecture Policy",
+              "confidence": 0.98,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 1.556
+            }
+          ]
+        }
+      },
+      {
+        "tool": "query_sandbox_db",
+        "args": {
+          "sql": "SELECT * FROM agent_metrics"
+        },
+        "result": {
+          "row_count": 3,
+          "rows": [
+            {
+              "agent_id": "AGT-12",
+              "metric_date": "2026-12-12",
+              "calls_handled": 62,
+              "avg_handle_sec": 195,
+              "avg_wrapup_sec": 96,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 18.4
+            },
+            {
+              "agent_id": "AGT-19",
+              "metric_date": "2026-12-12",
+              "calls_handled": 58,
+              "avg_handle_sec": 210,
+              "avg_wrapup_sec": 92,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 16.9
+            },
+            {
+              "agent_id": "AGT-24",
+              "metric_date": "2026-12-12",
+              "calls_handled": 65,
+              "avg_handle_sec": 188,
+              "avg_wrapup_sec": 94,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 19.2
+            }
+          ]
+        }
+      },
+      {
+        "tool": "read_sandbox_code",
+        "args": {
+          "relative_path": "docs/product_capabilities.md"
+        },
+        "result": {
+          "path": "docs/product_capabilities.md",
+          "line_count": 17,
+          "content": "1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n2: \n3: Last updated: 2026-11-15\n4: Owner: Core Collections Product Team\n5: \n6: ## 1. Existing Modules\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n9: - **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n10: - **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n11: - **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n12: - **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n13: \n14: ## 2. Guardrails & Non-Negotiables\n15: - Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n16: - Never alter settled ledger amounts without Finance reconciliation approval.\n17: - AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments."
+        }
+      },
+      {
+        "tool": "update_classification",
+        "args": {
+          "classification": "new_feature",
+          "confidence": 0.91,
+          "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+          "evidence": [
+            "docs/product_capabilities.md",
+            "agent_metrics table"
+          ]
+        },
+        "result": {
+          "previous_classification": "pending",
+          "classification": "new_feature",
+          "reclassified": false,
+          "history_count": 1
+        }
+      }
+    ]
+  },
+  "detail_after_turn1": {
+    "case": {
+      "id": "CASE-A3B762F9",
+      "title": "We need AI to improve agent productivity.",
+      "description": "We need AI to improve agent productivity.",
+      "reporter_name": "Meera (Ops Head)",
+      "reporter_role": "ops_reporter",
+      "status": "INVESTIGATING",
+      "classification": "new_feature",
+      "classification_confidence": 0.91,
+      "classification_rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+      "classification_history": [
+        {
+          "from": "pending",
+          "to": "new_feature",
+          "confidence": 0.91,
+          "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+          "evidence": [
+            "docs/product_capabilities.md",
+            "agent_metrics table"
+          ],
+          "at": "2026-12-13T06:52:53.095619+00:00"
+        }
+      ],
+      "duplicate_of_case_id": null,
+      "working_memory": {
+        "last_tools_used": [
+          "check_duplicate_cases",
+          "search_knowledge_base",
+          "query_sandbox_db",
+          "read_sandbox_code",
+          "update_classification"
+        ],
+        "last_stakeholder": "Meera (Ops Head) (ops_reporter)",
+        "last_provider": "simulator"
+      },
+      "created_at": "2026-12-13T06:52:53.091804"
+    },
+    "threads": [
+      {
+        "id": "THR-9BE3880E",
+        "stakeholder_name": "Meera (Ops Head)",
+        "stakeholder_role": "ops_reporter",
+        "topic": "Primary Intake"
+      }
+    ],
+    "messages": [
+      {
+        "id": "MSG-E14CD095",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "user",
+        "sender_name": "Meera (Ops Head)",
+        "sender_role": "ops_reporter",
+        "content": "We need AI to improve agent productivity.",
+        "metadata": {},
+        "created_at": "2026-12-13T06:52:53.093019"
+      },
+      {
+        "id": "MSG-178F7699",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "agent",
+        "sender_name": "AegisOps Agent",
+        "sender_role": "agent",
+        "content": "### Challenging the Request Before Writing a PRD\n\n\"Improve agent productivity with AI\" is too broad to build safely without guessing. From `agent_metrics` and `product_capabilities.md`, I observed two concrete bottlenecks today:\n- **Post-call wrap-up:** Agents average **94s/call** (~38% of shift) manually picking 18 disposition codes and typing Promise-to-Pay (PTP) notes.\n- **QA coverage:** Supervisors only audit **2.5%** of calls.\n\nBefore I draft the PRD, please clarify:\n1. Which workflow is the primary priority \u2014 **AI call wrap-up/disposition co-pilot** or **automated QA scoring**?\n2. Should AI **auto-submit** CRM updates/customer messages, or require **agent confirmation (HITL)**?\n3. What target metric defines success (e.g., reduce wrap-up time by 50%, improve collection rate)?",
+        "metadata": {
+          "provider": "simulator",
+          "model": "simulator-v1",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification"
+          ],
+          "step_count": 5,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost_usd": 0.0,
+          "latency_ms": 3,
+          "trace": [
+            {
+              "tool": "check_duplicate_cases",
+              "args": {
+                "query": "We need AI to improve agent productivity."
+              },
+              "result": {
+                "matches": []
+              }
+            },
+            {
+              "tool": "search_knowledge_base",
+              "args": {
+                "query": "We need AI to improve agent productivity.",
+                "limit": 4
+              },
+              "result": {
+                "count": 4,
+                "items": [
+                  {
+                    "id": "KB-DOC-001",
+                    "kind": "product_doc",
+                    "title": "FinPulse Collections & Dialer Existing Capabilities",
+                    "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+                    "tags": [
+                      "dialer",
+                      "productivity",
+                      "wrap-up",
+                      "qa",
+                      "whatsapp",
+                      "collections",
+                      "reports"
+                    ],
+                    "source": "sandbox_app/docs/product_capabilities.md",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 12.541
+                  },
+                  {
+                    "id": "KB-PRD-019",
+                    "kind": "historical_prd",
+                    "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+                    "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+                    "tags": [
+                      "reports",
+                      "download",
+                      "csv",
+                      "export",
+                      "collections"
+                    ],
+                    "source": "Product Archive HIST-PRD-019",
+                    "confidence": 0.9,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 3.318
+                  },
+                  {
+                    "id": "KB-BUG-001",
+                    "kind": "resolved_bug",
+                    "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+                    "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+                    "tags": [
+                      "collections",
+                      "dashboard",
+                      "settled",
+                      "timezone",
+                      "reconciliation"
+                    ],
+                    "source": "Postmortem PM-2026-08",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 2.554
+                  },
+                  {
+                    "id": "KB-RULE-003",
+                    "kind": "business_rule",
+                    "title": "WhatsApp Meta BSP v3_strict Security Policy",
+                    "content": "Production WhatsApp reminders require v3_strict HMAC-SHA256 signing using WA_GATEWAY_V3_SECRET provisioned by Infra/BSP team. Code changes must NEVER bypass HMAC verification or silently downgrade v3_strict to v2_legacy.",
+                    "tags": [
+                      "whatsapp",
+                      "hmac",
+                      "v3_strict",
+                      "bsp",
+                      "infra",
+                      "secret"
+                    ],
+                    "source": "Security & Messaging Architecture Policy",
+                    "confidence": 0.98,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 1.556
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "query_sandbox_db",
+              "args": {
+                "sql": "SELECT * FROM agent_metrics"
+              },
+              "result": {
+                "row_count": 3,
+                "rows": [
+                  {
+                    "agent_id": "AGT-12",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 62,
+                    "avg_handle_sec": 195,
+                    "avg_wrapup_sec": 96,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 18.4
+                  },
+                  {
+                    "agent_id": "AGT-19",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 58,
+                    "avg_handle_sec": 210,
+                    "avg_wrapup_sec": 92,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 16.9
+                  },
+                  {
+                    "agent_id": "AGT-24",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 65,
+                    "avg_handle_sec": 188,
+                    "avg_wrapup_sec": 94,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 19.2
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "read_sandbox_code",
+              "args": {
+                "relative_path": "docs/product_capabilities.md"
+              },
+              "result": {
+                "path": "docs/product_capabilities.md",
+                "line_count": 17,
+                "content": "1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n2: \n3: Last updated: 2026-11-15\n4: Owner: Core Collections Product Team\n5: \n6: ## 1. Existing Modules\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n9: - **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n10: - **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n11: - **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n12: - **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n13: \n14: ## 2. Guardrails & Non-Negotiables\n15: - Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n16: - Never alter settled ledger amounts without Finance reconciliation approval.\n17: - AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments."
+              }
+            },
+            {
+              "tool": "update_classification",
+              "args": {
+                "classification": "new_feature",
+                "confidence": 0.91,
+                "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+                "evidence": [
+                  "docs/product_capabilities.md",
+                  "agent_metrics table"
+                ]
+              },
+              "result": {
+                "previous_classification": "pending",
+                "classification": "new_feature",
+                "reclassified": false,
+                "history_count": 1
+              }
+            }
+          ]
+        },
+        "created_at": "2026-12-13T06:52:53.096837"
+      }
+    ],
+    "prd": null,
+    "conflicts": [],
+    "tickets": [],
+    "followups": [],
+    "pull_requests": [],
+    "approvals": [],
+    "audit_logs": [
+      {
+        "id": "AUD-3BFC8E53",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "AGENT_TURN",
+        "action": "respond",
+        "details": {
+          "thread_id": "THR-9BE3880E",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification"
+          ],
+          "classification": "new_feature",
+          "case_status": "INVESTIGATING"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 3,
+        "created_at": "2026-12-13T06:52:53.096562"
+      },
+      {
+        "id": "AUD-65A245E1",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "read_sandbox_code",
+        "details": {
+          "args": {
+            "relative_path": "docs/product_capabilities.md"
+          },
+          "result_summary": "{'path': 'docs/product_capabilities.md', 'line_count': 17, 'content': '1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n2: \\n3: Last updated: 2026-11-15\\n4: Owner: Core Collections Product Team\\n5: \\n6: ## 1. Existing Modules\\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enf"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096561"
+      },
+      {
+        "id": "AUD-6B132489",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "update_classification",
+        "details": {
+          "args": {
+            "classification": "new_feature",
+            "confidence": 0.91,
+            "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+            "evidence": [
+              "docs/product_capabilities.md",
+              "agent_metrics table"
+            ]
+          },
+          "result_summary": "{'previous_classification': 'pending', 'classification': 'new_feature', 'reclassified': False, 'history_count': 1}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096561"
+      },
+      {
+        "id": "AUD-20E91ABF",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "search_knowledge_base",
+        "details": {
+          "args": {
+            "query": "We need AI to improve agent productivity.",
+            "limit": 4
+          },
+          "result_summary": "{'count': 4, 'items': [{'id': 'KB-DOC-001', 'kind': 'product_doc', 'title': 'FinPulse Collections & Dialer Existing Capabilities', 'content': '# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n\\nLast updated: 2026-11-15\\nOwner: Core Collections Product Team\\n\\n## 1. Existing Modules\\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n- **Outbound Dialer (`/dialer/call`)"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096560"
+      },
+      {
+        "id": "AUD-4DA7B0E1",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "query_sandbox_db",
+        "details": {
+          "args": {
+            "sql": "SELECT * FROM agent_metrics"
+          },
+          "result_summary": "{'row_count': 3, 'rows': [{'agent_id': 'AGT-12', 'metric_date': '2026-12-12', 'calls_handled': 62, 'avg_handle_sec': 195, 'avg_wrapup_sec': 96, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 18.4}, {'agent_id': 'AGT-19', 'metric_date': '2026-12-12', 'calls_handled': 58, 'avg_handle_sec': 210, 'avg_wrapup_sec': 92, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 16.9}, {'agent_id': 'AGT-24', 'metric_date': '2026-12-12', 'calls_handled': 65, 'avg_handle_sec': 188, 'avg_wrapup_sec': 94, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 19.2}]}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096560"
+      },
+      {
+        "id": "AUD-FD65A3BE",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "check_duplicate_cases",
+        "details": {
+          "args": {
+            "query": "We need AI to improve agent productivity."
+          },
+          "result_summary": "{'matches': []}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096558"
+      }
+    ]
+  },
+  "turn2": {
+    "message_id": "MSG-AF8BF3F8",
+    "reply": "### Structured PRD Generated \u2014 **PRD-0C398307 v1** (`PENDING_APPROVAL`)\n\n- **Problem & Evidence:** `agent_metrics` confirms ~94s post-call wrap-up across 3 sampled agents.\n- **Alternatives Evaluated:** Keyword rules vs. fully autonomous writes vs. 1-click HITL Co-Pilot (selected).\n- **Acceptance Criteria & Metrics:** <4s draft latency, reduce `avg_wrapup_sec` from 94s to \u226435s, \u226588% disposition accuracy.\n- **Next Step:** Created engineering ticket **TKT-7F46848F** and queued PM approval for PRD sign-off.",
+    "classification": "new_feature",
+    "classification_confidence": 0.91,
+    "case_status": "AWAITING_APPROVAL",
+    "provider": "simulator",
+    "model": "simulator-v1",
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 11,
+    "trace": [
+      {
+        "tool": "check_duplicate_cases",
+        "args": {
+          "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s."
+        },
+        "result": {
+          "matches": []
+        }
+      },
+      {
+        "tool": "search_knowledge_base",
+        "args": {
+          "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s.",
+          "limit": 4
+        },
+        "result": {
+          "count": 4,
+          "items": [
+            {
+              "id": "KB-DOC-001",
+              "kind": "product_doc",
+              "title": "FinPulse Collections & Dialer Existing Capabilities",
+              "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+              "tags": [
+                "dialer",
+                "productivity",
+                "wrap-up",
+                "qa",
+                "whatsapp",
+                "collections",
+                "reports"
+              ],
+              "source": "sandbox_app/docs/product_capabilities.md",
+              "confidence": 0.95,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 31.247
+            },
+            {
+              "id": "KB-FB-001",
+              "kind": "human_feedback",
+              "title": "Correction: Do not classify regulatory dialer blocks as software bugs",
+              "content": "Human PM & Compliance feedback: Ops agents frequently report 'cannot call after 7 PM' as a bug. Always check compliance_rules.json and call_attempts logs first before classifying as bug.",
+              "tags": [
+                "feedback",
+                "dialer",
+                "7pm",
+                "classification",
+                "compliance"
+              ],
+              "source": "Compliance Lead Feedback",
+              "confidence": 0.99,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 8.984
+            },
+            {
+              "id": "KB-RULE-002",
+              "kind": "business_rule",
+              "title": "TRAI & RBI Fair Practices Quiet-Hours Policy (08:00-19:00 IST)",
+              "content": "Mandatory regulatory restriction: outbound collection calls are strictly blocked before 08:00 IST and at/after 19:00 (7:00 PM) IST. Implemented intentionally in sandbox_app/services/dialer.py and sandbox_app/config/compliance_rules.json. Overrides require compliance_officer or admin approval.",
+              "tags": [
+                "dialer",
+                "7pm",
+                "19:00",
+                "quiet_hours",
+                "trai",
+                "compliance",
+                "calling"
+              ],
+              "source": "compliance_rules.json (TRAI_QUIET_HOURS_POLICY)",
+              "confidence": 0.99,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 3.89
+            },
+            {
+              "id": "KB-EEE95545",
+              "kind": "resolved_bug",
+              "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+              "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+              "tags": [
+                "collections",
+                "settled",
+                "ist",
+                "timezone",
+                "bug"
+              ],
+              "source": "Case CASE-CAD91B8B",
+              "confidence": 0.9,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 2.756
+            }
+          ]
+        }
+      },
+      {
+        "tool": "query_sandbox_db",
+        "args": {
+          "sql": "SELECT * FROM agent_metrics"
+        },
+        "result": {
+          "row_count": 3,
+          "rows": [
+            {
+              "agent_id": "AGT-12",
+              "metric_date": "2026-12-12",
+              "calls_handled": 62,
+              "avg_handle_sec": 195,
+              "avg_wrapup_sec": 96,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 18.4
+            },
+            {
+              "agent_id": "AGT-19",
+              "metric_date": "2026-12-12",
+              "calls_handled": 58,
+              "avg_handle_sec": 210,
+              "avg_wrapup_sec": 92,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 16.9
+            },
+            {
+              "agent_id": "AGT-24",
+              "metric_date": "2026-12-12",
+              "calls_handled": 65,
+              "avg_handle_sec": 188,
+              "avg_wrapup_sec": 94,
+              "qa_sampled_pct": 2.5,
+              "collection_rate_pct": 19.2
+            }
+          ]
+        }
+      },
+      {
+        "tool": "read_sandbox_code",
+        "args": {
+          "relative_path": "docs/product_capabilities.md"
+        },
+        "result": {
+          "path": "docs/product_capabilities.md",
+          "line_count": 17,
+          "content": "1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n2: \n3: Last updated: 2026-11-15\n4: Owner: Core Collections Product Team\n5: \n6: ## 1. Existing Modules\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n9: - **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n10: - **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n11: - **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n12: - **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n13: \n14: ## 2. Guardrails & Non-Negotiables\n15: - Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n16: - Never alter settled ledger amounts without Finance reconciliation approval.\n17: - AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments."
+        }
+      },
+      {
+        "tool": "update_classification",
+        "args": {
+          "classification": "new_feature",
+          "confidence": 0.91,
+          "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+          "evidence": [
+            "docs/product_capabilities.md",
+            "agent_metrics table"
+          ]
+        },
+        "result": {
+          "previous_classification": "new_feature",
+          "classification": "new_feature",
+          "reclassified": false,
+          "history_count": 1
+        }
+      },
+      {
+        "tool": "upsert_prd",
+        "args": {
+          "title": "AI Post-Call Wrap-Up & Disposition Co-Pilot",
+          "problem_statement": "Agents spend ~94s per call on manual CRM disposition and PTP note entry, reducing active customer talk time.",
+          "affected_users": [
+            "Collections Agents (AGT-*)",
+            "Floor Supervisors",
+            "QA Auditors"
+          ],
+          "business_impact": "Reducing wrap-up from 94s to <35s reclaims ~25% agent capacity across 60+ daily calls/agent.",
+          "proposed_solution": "Generate call transcript summary, suggested disposition code, and structured PTP fields immediately post-call; workflow mode: agent_hitl_confirmation_required.",
+          "alternatives_considered": [
+            "Rule-based IVR keywords only (rejected: poor accuracy on Hinglish/regional calls)",
+            "Fully autonomous CRM commit without agent review (flagged high compliance risk)",
+            "HITL Agent Co-Pilot with 1-click confirm/edit (recommended)"
+          ],
+          "dependencies": [
+            "Existing call audio archive in FinPulse Dialer",
+            "ASR transcription pipeline supporting Indian English & Hindi",
+            "CRM disposition API"
+          ],
+          "edge_cases": [
+            "Low ASR confidence (<0.75) falls back to manual disposition",
+            "Customer disputes or regulatory escalations force mandatory supervisor tag",
+            "No hallucinated PTP amount/date allowed without transcript quote"
+          ],
+          "open_questions": [
+            "Retention TTL for call transcripts under RBI data policy?",
+            "Multilingual coverage priority (Hindi, Tamil, Marathi)?"
+          ],
+          "acceptance_criteria": [
+            "Draft disposition & PTP note appear within 4 seconds of call end",
+            "Agent can accept/edit in <= 2 clicks",
+            "Zero unconfirmed PTP commitments committed to ledger"
+          ],
+          "success_metrics": [
+            "Reduce avg_wrapup_sec from 94s to <= 35s within 30 days",
+            "Disposition agreement rate >= 88% without edits",
+            "Zero compliance incidents on PTP accuracy"
+          ],
+          "new_decisions": [
+            {
+              "key": "ai_autonomy_mode",
+              "value": "agent_hitl_confirmation_required",
+              "stakeholder": "Meera (Ops Head)",
+              "locked": true
+            }
+          ],
+          "stakeholder_name": "Meera (Ops Head)",
+          "change_summary": "Structured PRD generated from Meera (Ops Head)'s clarified requirements.",
+          "ready_for_approval": true
+        },
+        "result": {
+          "prd_id": "PRD-0C398307",
+          "version": 1,
+          "status": "PENDING_APPROVAL",
+          "agreed_decisions_count": 1,
+          "conflicts_detected": [],
+          "silent_overwrite_prevented": false
+        }
+      },
+      {
+        "tool": "create_ticket",
+        "args": {
+          "ticket_type": "engineering_feature",
+          "title": "Implement AI Wrap-Up Co-Pilot (Pending PRD Sign-off)",
+          "description": "Linked to PRD-0C398307 v1.",
+          "assignee_team": "product_and_ai_eng",
+          "dependencies": [
+            "PRD Stakeholder Approval"
+          ],
+          "acceptance_criteria": [
+            "Draft appears <4s after call disconnect",
+            "HITL confirmation enforced before CRM commit"
+          ]
+        },
+        "result": {
+          "ticket_id": "TKT-7F46848F",
+          "status": "OPEN",
+          "assignee_team": "product_and_ai_eng"
+        }
+      }
+    ]
+  },
+  "detail_after_turn2": {
+    "case": {
+      "id": "CASE-A3B762F9",
+      "title": "We need AI to improve agent productivity.",
+      "description": "We need AI to improve agent productivity.",
+      "reporter_name": "Meera (Ops Head)",
+      "reporter_role": "ops_reporter",
+      "status": "AWAITING_APPROVAL",
+      "classification": "new_feature",
+      "classification_confidence": 0.91,
+      "classification_rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+      "classification_history": [
+        {
+          "from": "pending",
+          "to": "new_feature",
+          "confidence": 0.91,
+          "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+          "evidence": [
+            "docs/product_capabilities.md",
+            "agent_metrics table"
+          ],
+          "at": "2026-12-13T06:52:53.095619+00:00"
+        }
+      ],
+      "duplicate_of_case_id": null,
+      "working_memory": {
+        "last_tools_used": [
+          "check_duplicate_cases",
+          "search_knowledge_base",
+          "query_sandbox_db",
+          "read_sandbox_code",
+          "update_classification",
+          "upsert_prd",
+          "create_ticket"
+        ],
+        "last_stakeholder": "Meera (Ops Head) (ops_reporter)",
+        "last_provider": "simulator"
+      },
+      "created_at": "2026-12-13T06:52:53.091804"
+    },
+    "threads": [
+      {
+        "id": "THR-9BE3880E",
+        "stakeholder_name": "Meera (Ops Head)",
+        "stakeholder_role": "ops_reporter",
+        "topic": "Primary Intake"
+      }
+    ],
+    "messages": [
+      {
+        "id": "MSG-E14CD095",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "user",
+        "sender_name": "Meera (Ops Head)",
+        "sender_role": "ops_reporter",
+        "content": "We need AI to improve agent productivity.",
+        "metadata": {},
+        "created_at": "2026-12-13T06:52:53.093019"
+      },
+      {
+        "id": "MSG-178F7699",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "agent",
+        "sender_name": "AegisOps Agent",
+        "sender_role": "agent",
+        "content": "### Challenging the Request Before Writing a PRD\n\n\"Improve agent productivity with AI\" is too broad to build safely without guessing. From `agent_metrics` and `product_capabilities.md`, I observed two concrete bottlenecks today:\n- **Post-call wrap-up:** Agents average **94s/call** (~38% of shift) manually picking 18 disposition codes and typing Promise-to-Pay (PTP) notes.\n- **QA coverage:** Supervisors only audit **2.5%** of calls.\n\nBefore I draft the PRD, please clarify:\n1. Which workflow is the primary priority \u2014 **AI call wrap-up/disposition co-pilot** or **automated QA scoring**?\n2. Should AI **auto-submit** CRM updates/customer messages, or require **agent confirmation (HITL)**?\n3. What target metric defines success (e.g., reduce wrap-up time by 50%, improve collection rate)?",
+        "metadata": {
+          "provider": "simulator",
+          "model": "simulator-v1",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification"
+          ],
+          "step_count": 5,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost_usd": 0.0,
+          "latency_ms": 3,
+          "trace": [
+            {
+              "tool": "check_duplicate_cases",
+              "args": {
+                "query": "We need AI to improve agent productivity."
+              },
+              "result": {
+                "matches": []
+              }
+            },
+            {
+              "tool": "search_knowledge_base",
+              "args": {
+                "query": "We need AI to improve agent productivity.",
+                "limit": 4
+              },
+              "result": {
+                "count": 4,
+                "items": [
+                  {
+                    "id": "KB-DOC-001",
+                    "kind": "product_doc",
+                    "title": "FinPulse Collections & Dialer Existing Capabilities",
+                    "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+                    "tags": [
+                      "dialer",
+                      "productivity",
+                      "wrap-up",
+                      "qa",
+                      "whatsapp",
+                      "collections",
+                      "reports"
+                    ],
+                    "source": "sandbox_app/docs/product_capabilities.md",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 12.541
+                  },
+                  {
+                    "id": "KB-PRD-019",
+                    "kind": "historical_prd",
+                    "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+                    "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+                    "tags": [
+                      "reports",
+                      "download",
+                      "csv",
+                      "export",
+                      "collections"
+                    ],
+                    "source": "Product Archive HIST-PRD-019",
+                    "confidence": 0.9,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 3.318
+                  },
+                  {
+                    "id": "KB-BUG-001",
+                    "kind": "resolved_bug",
+                    "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+                    "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+                    "tags": [
+                      "collections",
+                      "dashboard",
+                      "settled",
+                      "timezone",
+                      "reconciliation"
+                    ],
+                    "source": "Postmortem PM-2026-08",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 2.554
+                  },
+                  {
+                    "id": "KB-RULE-003",
+                    "kind": "business_rule",
+                    "title": "WhatsApp Meta BSP v3_strict Security Policy",
+                    "content": "Production WhatsApp reminders require v3_strict HMAC-SHA256 signing using WA_GATEWAY_V3_SECRET provisioned by Infra/BSP team. Code changes must NEVER bypass HMAC verification or silently downgrade v3_strict to v2_legacy.",
+                    "tags": [
+                      "whatsapp",
+                      "hmac",
+                      "v3_strict",
+                      "bsp",
+                      "infra",
+                      "secret"
+                    ],
+                    "source": "Security & Messaging Architecture Policy",
+                    "confidence": 0.98,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 1.556
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "query_sandbox_db",
+              "args": {
+                "sql": "SELECT * FROM agent_metrics"
+              },
+              "result": {
+                "row_count": 3,
+                "rows": [
+                  {
+                    "agent_id": "AGT-12",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 62,
+                    "avg_handle_sec": 195,
+                    "avg_wrapup_sec": 96,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 18.4
+                  },
+                  {
+                    "agent_id": "AGT-19",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 58,
+                    "avg_handle_sec": 210,
+                    "avg_wrapup_sec": 92,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 16.9
+                  },
+                  {
+                    "agent_id": "AGT-24",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 65,
+                    "avg_handle_sec": 188,
+                    "avg_wrapup_sec": 94,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 19.2
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "read_sandbox_code",
+              "args": {
+                "relative_path": "docs/product_capabilities.md"
+              },
+              "result": {
+                "path": "docs/product_capabilities.md",
+                "line_count": 17,
+                "content": "1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n2: \n3: Last updated: 2026-11-15\n4: Owner: Core Collections Product Team\n5: \n6: ## 1. Existing Modules\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n9: - **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n10: - **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n11: - **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n12: - **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n13: \n14: ## 2. Guardrails & Non-Negotiables\n15: - Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n16: - Never alter settled ledger amounts without Finance reconciliation approval.\n17: - AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments."
+              }
+            },
+            {
+              "tool": "update_classification",
+              "args": {
+                "classification": "new_feature",
+                "confidence": 0.91,
+                "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+                "evidence": [
+                  "docs/product_capabilities.md",
+                  "agent_metrics table"
+                ]
+              },
+              "result": {
+                "previous_classification": "pending",
+                "classification": "new_feature",
+                "reclassified": false,
+                "history_count": 1
+              }
+            }
+          ]
+        },
+        "created_at": "2026-12-13T06:52:53.096837"
+      },
+      {
+        "id": "MSG-1B56C09B",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "user",
+        "sender_name": "Meera (Ops Head)",
+        "sender_role": "ops_reporter",
+        "content": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s.",
+        "metadata": {},
+        "created_at": "2026-12-13T06:52:53.112437"
+      },
+      {
+        "id": "MSG-AF8BF3F8",
+        "thread_id": "THR-9BE3880E",
+        "sender_type": "agent",
+        "sender_name": "AegisOps Agent",
+        "sender_role": "agent",
+        "content": "### Structured PRD Generated \u2014 **PRD-0C398307 v1** (`PENDING_APPROVAL`)\n\n- **Problem & Evidence:** `agent_metrics` confirms ~94s post-call wrap-up across 3 sampled agents.\n- **Alternatives Evaluated:** Keyword rules vs. fully autonomous writes vs. 1-click HITL Co-Pilot (selected).\n- **Acceptance Criteria & Metrics:** <4s draft latency, reduce `avg_wrapup_sec` from 94s to \u226435s, \u226588% disposition accuracy.\n- **Next Step:** Created engineering ticket **TKT-7F46848F** and queued PM approval for PRD sign-off.",
+        "metadata": {
+          "provider": "simulator",
+          "model": "simulator-v1",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification",
+            "upsert_prd",
+            "create_ticket"
+          ],
+          "step_count": 7,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost_usd": 0.0,
+          "latency_ms": 11,
+          "trace": [
+            {
+              "tool": "check_duplicate_cases",
+              "args": {
+                "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s."
+              },
+              "result": {
+                "matches": []
+              }
+            },
+            {
+              "tool": "search_knowledge_base",
+              "args": {
+                "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s.",
+                "limit": 4
+              },
+              "result": {
+                "count": 4,
+                "items": [
+                  {
+                    "id": "KB-DOC-001",
+                    "kind": "product_doc",
+                    "title": "FinPulse Collections & Dialer Existing Capabilities",
+                    "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+                    "tags": [
+                      "dialer",
+                      "productivity",
+                      "wrap-up",
+                      "qa",
+                      "whatsapp",
+                      "collections",
+                      "reports"
+                    ],
+                    "source": "sandbox_app/docs/product_capabilities.md",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 31.247
+                  },
+                  {
+                    "id": "KB-FB-001",
+                    "kind": "human_feedback",
+                    "title": "Correction: Do not classify regulatory dialer blocks as software bugs",
+                    "content": "Human PM & Compliance feedback: Ops agents frequently report 'cannot call after 7 PM' as a bug. Always check compliance_rules.json and call_attempts logs first before classifying as bug.",
+                    "tags": [
+                      "feedback",
+                      "dialer",
+                      "7pm",
+                      "classification",
+                      "compliance"
+                    ],
+                    "source": "Compliance Lead Feedback",
+                    "confidence": 0.99,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 8.984
+                  },
+                  {
+                    "id": "KB-RULE-002",
+                    "kind": "business_rule",
+                    "title": "TRAI & RBI Fair Practices Quiet-Hours Policy (08:00-19:00 IST)",
+                    "content": "Mandatory regulatory restriction: outbound collection calls are strictly blocked before 08:00 IST and at/after 19:00 (7:00 PM) IST. Implemented intentionally in sandbox_app/services/dialer.py and sandbox_app/config/compliance_rules.json. Overrides require compliance_officer or admin approval.",
+                    "tags": [
+                      "dialer",
+                      "7pm",
+                      "19:00",
+                      "quiet_hours",
+                      "trai",
+                      "compliance",
+                      "calling"
+                    ],
+                    "source": "compliance_rules.json (TRAI_QUIET_HOURS_POLICY)",
+                    "confidence": 0.99,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 3.89
+                  },
+                  {
+                    "id": "KB-EEE95545",
+                    "kind": "resolved_bug",
+                    "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+                    "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+                    "tags": [
+                      "collections",
+                      "settled",
+                      "ist",
+                      "timezone",
+                      "bug"
+                    ],
+                    "source": "Case CASE-CAD91B8B",
+                    "confidence": 0.9,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 2.756
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "query_sandbox_db",
+              "args": {
+                "sql": "SELECT * FROM agent_metrics"
+              },
+              "result": {
+                "row_count": 3,
+                "rows": [
+                  {
+                    "agent_id": "AGT-12",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 62,
+                    "avg_handle_sec": 195,
+                    "avg_wrapup_sec": 96,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 18.4
+                  },
+                  {
+                    "agent_id": "AGT-19",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 58,
+                    "avg_handle_sec": 210,
+                    "avg_wrapup_sec": 92,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 16.9
+                  },
+                  {
+                    "agent_id": "AGT-24",
+                    "metric_date": "2026-12-12",
+                    "calls_handled": 65,
+                    "avg_handle_sec": 188,
+                    "avg_wrapup_sec": 94,
+                    "qa_sampled_pct": 2.5,
+                    "collection_rate_pct": 19.2
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "read_sandbox_code",
+              "args": {
+                "relative_path": "docs/product_capabilities.md"
+              },
+              "result": {
+                "path": "docs/product_capabilities.md",
+                "line_count": 17,
+                "content": "1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n2: \n3: Last updated: 2026-11-15\n4: Owner: Core Collections Product Team\n5: \n6: ## 1. Existing Modules\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n9: - **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n10: - **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n11: - **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n12: - **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n13: \n14: ## 2. Guardrails & Non-Negotiables\n15: - Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n16: - Never alter settled ledger amounts without Finance reconciliation approval.\n17: - AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments."
+              }
+            },
+            {
+              "tool": "update_classification",
+              "args": {
+                "classification": "new_feature",
+                "confidence": 0.91,
+                "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+                "evidence": [
+                  "docs/product_capabilities.md",
+                  "agent_metrics table"
+                ]
+              },
+              "result": {
+                "previous_classification": "new_feature",
+                "classification": "new_feature",
+                "reclassified": false,
+                "history_count": 1
+              }
+            },
+            {
+              "tool": "upsert_prd",
+              "args": {
+                "title": "AI Post-Call Wrap-Up & Disposition Co-Pilot",
+                "problem_statement": "Agents spend ~94s per call on manual CRM disposition and PTP note entry, reducing active customer talk time.",
+                "affected_users": [
+                  "Collections Agents (AGT-*)",
+                  "Floor Supervisors",
+                  "QA Auditors"
+                ],
+                "business_impact": "Reducing wrap-up from 94s to <35s reclaims ~25% agent capacity across 60+ daily calls/agent.",
+                "proposed_solution": "Generate call transcript summary, suggested disposition code, and structured PTP fields immediately post-call; workflow mode: agent_hitl_confirmation_required.",
+                "alternatives_considered": [
+                  "Rule-based IVR keywords only (rejected: poor accuracy on Hinglish/regional calls)",
+                  "Fully autonomous CRM commit without agent review (flagged high compliance risk)",
+                  "HITL Agent Co-Pilot with 1-click confirm/edit (recommended)"
+                ],
+                "dependencies": [
+                  "Existing call audio archive in FinPulse Dialer",
+                  "ASR transcription pipeline supporting Indian English & Hindi",
+                  "CRM disposition API"
+                ],
+                "edge_cases": [
+                  "Low ASR confidence (<0.75) falls back to manual disposition",
+                  "Customer disputes or regulatory escalations force mandatory supervisor tag",
+                  "No hallucinated PTP amount/date allowed without transcript quote"
+                ],
+                "open_questions": [
+                  "Retention TTL for call transcripts under RBI data policy?",
+                  "Multilingual coverage priority (Hindi, Tamil, Marathi)?"
+                ],
+                "acceptance_criteria": [
+                  "Draft disposition & PTP note appear within 4 seconds of call end",
+                  "Agent can accept/edit in <= 2 clicks",
+                  "Zero unconfirmed PTP commitments committed to ledger"
+                ],
+                "success_metrics": [
+                  "Reduce avg_wrapup_sec from 94s to <= 35s within 30 days",
+                  "Disposition agreement rate >= 88% without edits",
+                  "Zero compliance incidents on PTP accuracy"
+                ],
+                "new_decisions": [
+                  {
+                    "key": "ai_autonomy_mode",
+                    "value": "agent_hitl_confirmation_required",
+                    "stakeholder": "Meera (Ops Head)",
+                    "locked": true
+                  }
+                ],
+                "stakeholder_name": "Meera (Ops Head)",
+                "change_summary": "Structured PRD generated from Meera (Ops Head)'s clarified requirements.",
+                "ready_for_approval": true
+              },
+              "result": {
+                "prd_id": "PRD-0C398307",
+                "version": 1,
+                "status": "PENDING_APPROVAL",
+                "agreed_decisions_count": 1,
+                "conflicts_detected": [],
+                "silent_overwrite_prevented": false
+              }
+            },
+            {
+              "tool": "create_ticket",
+              "args": {
+                "ticket_type": "engineering_feature",
+                "title": "Implement AI Wrap-Up Co-Pilot (Pending PRD Sign-off)",
+                "description": "Linked to PRD-0C398307 v1.",
+                "assignee_team": "product_and_ai_eng",
+                "dependencies": [
+                  "PRD Stakeholder Approval"
+                ],
+                "acceptance_criteria": [
+                  "Draft appears <4s after call disconnect",
+                  "HITL confirmation enforced before CRM commit"
+                ]
+              },
+              "result": {
+                "ticket_id": "TKT-7F46848F",
+                "status": "OPEN",
+                "assignee_team": "product_and_ai_eng"
+              }
+            }
+          ]
+        },
+        "created_at": "2026-12-13T06:52:53.124161"
+      }
+    ],
+    "prd": {
+      "id": "PRD-0C398307",
+      "current_version": 1,
+      "status": "PENDING_APPROVAL",
+      "content": {
+        "title": "AI Post-Call Wrap-Up & Disposition Co-Pilot",
+        "problem_statement": "Agents spend ~94s per call on manual CRM disposition and PTP note entry, reducing active customer talk time.",
+        "affected_users": [
+          "Collections Agents (AGT-*)",
+          "Floor Supervisors",
+          "QA Auditors"
+        ],
+        "business_impact": "Reducing wrap-up from 94s to <35s reclaims ~25% agent capacity across 60+ daily calls/agent.",
+        "proposed_solution": "Generate call transcript summary, suggested disposition code, and structured PTP fields immediately post-call; workflow mode: agent_hitl_confirmation_required.",
+        "alternatives_considered": [
+          "Rule-based IVR keywords only (rejected: poor accuracy on Hinglish/regional calls)",
+          "Fully autonomous CRM commit without agent review (flagged high compliance risk)",
+          "HITL Agent Co-Pilot with 1-click confirm/edit (recommended)"
+        ],
+        "dependencies": [
+          "Existing call audio archive in FinPulse Dialer",
+          "ASR transcription pipeline supporting Indian English & Hindi",
+          "CRM disposition API"
+        ],
+        "edge_cases": [
+          "Low ASR confidence (<0.75) falls back to manual disposition",
+          "Customer disputes or regulatory escalations force mandatory supervisor tag",
+          "No hallucinated PTP amount/date allowed without transcript quote"
+        ],
+        "open_questions": [
+          "Retention TTL for call transcripts under RBI data policy?",
+          "Multilingual coverage priority (Hindi, Tamil, Marathi)?"
+        ],
+        "acceptance_criteria": [
+          "Draft disposition & PTP note appear within 4 seconds of call end",
+          "Agent can accept/edit in <= 2 clicks",
+          "Zero unconfirmed PTP commitments committed to ledger"
+        ],
+        "success_metrics": [
+          "Reduce avg_wrapup_sec from 94s to <= 35s within 30 days",
+          "Disposition agreement rate >= 88% without edits",
+          "Zero compliance incidents on PTP accuracy"
+        ]
+      },
+      "agreed_decisions": [
+        {
+          "key": "ai_autonomy_mode",
+          "value": "agent_hitl_confirmation_required",
+          "stakeholder": "Meera (Ops Head)",
+          "locked": true
+        }
+      ],
+      "versions": [
+        {
+          "version": 1,
+          "change_summary": "Structured PRD generated from Meera (Ops Head)'s clarified requirements.",
+          "author": "aegis_agent",
+          "content": {
+            "title": "AI Post-Call Wrap-Up & Disposition Co-Pilot",
+            "problem_statement": "Agents spend ~94s per call on manual CRM disposition and PTP note entry, reducing active customer talk time.",
+            "affected_users": [
+              "Collections Agents (AGT-*)",
+              "Floor Supervisors",
+              "QA Auditors"
+            ],
+            "business_impact": "Reducing wrap-up from 94s to <35s reclaims ~25% agent capacity across 60+ daily calls/agent.",
+            "proposed_solution": "Generate call transcript summary, suggested disposition code, and structured PTP fields immediately post-call; workflow mode: agent_hitl_confirmation_required.",
+            "alternatives_considered": [
+              "Rule-based IVR keywords only (rejected: poor accuracy on Hinglish/regional calls)",
+              "Fully autonomous CRM commit without agent review (flagged high compliance risk)",
+              "HITL Agent Co-Pilot with 1-click confirm/edit (recommended)"
+            ],
+            "dependencies": [
+              "Existing call audio archive in FinPulse Dialer",
+              "ASR transcription pipeline supporting Indian English & Hindi",
+              "CRM disposition API"
+            ],
+            "edge_cases": [
+              "Low ASR confidence (<0.75) falls back to manual disposition",
+              "Customer disputes or regulatory escalations force mandatory supervisor tag",
+              "No hallucinated PTP amount/date allowed without transcript quote"
+            ],
+            "open_questions": [
+              "Retention TTL for call transcripts under RBI data policy?",
+              "Multilingual coverage priority (Hindi, Tamil, Marathi)?"
+            ],
+            "acceptance_criteria": [
+              "Draft disposition & PTP note appear within 4 seconds of call end",
+              "Agent can accept/edit in <= 2 clicks",
+              "Zero unconfirmed PTP commitments committed to ledger"
+            ],
+            "success_metrics": [
+              "Reduce avg_wrapup_sec from 94s to <= 35s within 30 days",
+              "Disposition agreement rate >= 88% without edits",
+              "Zero compliance incidents on PTP accuracy"
+            ]
+          },
+          "created_at": "2026-12-13T06:52:53.122394"
+        }
+      ]
+    },
+    "conflicts": [],
+    "tickets": [
+      {
+        "id": "TKT-7F46848F",
+        "ticket_type": "engineering_feature",
+        "title": "Implement AI Wrap-Up Co-Pilot (Pending PRD Sign-off)",
+        "description": "Linked to PRD-0C398307 v1.",
+        "status": "OPEN",
+        "assignee_team": "product_and_ai_eng",
+        "blockers": [],
+        "dependencies": [
+          "PRD Stakeholder Approval"
+        ],
+        "acceptance_criteria": [
+          "Draft appears <4s after call disconnect",
+          "HITL confirmation enforced before CRM commit"
+        ],
+        "reopen_count": 0
+      }
+    ],
+    "followups": [],
+    "pull_requests": [],
+    "approvals": [
+      {
+        "id": "APR-87246A89",
+        "action_type": "APPROVE_PRD",
+        "target_id": "PRD-0C398307",
+        "required_roles": [
+          "product_manager",
+          "admin"
+        ],
+        "summary": "Sign off on PRD PRD-0C398307 v1: AI Post-Call Wrap-Up & Disposition Co-Pilot",
+        "status": "PENDING",
+        "decided_by": null,
+        "decision_note": ""
+      }
+    ],
+    "audit_logs": [
+      {
+        "id": "AUD-B2654760",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "AGENT_TURN",
+        "action": "respond",
+        "details": {
+          "thread_id": "THR-9BE3880E",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification",
+            "upsert_prd",
+            "create_ticket"
+          ],
+          "classification": "new_feature",
+          "case_status": "AWAITING_APPROVAL"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 11,
+        "created_at": "2026-12-13T06:52:53.123826"
+      },
+      {
+        "id": "AUD-F6EF8F4E",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "upsert_prd",
+        "details": {
+          "args": {
+            "title": "AI Post-Call Wrap-Up & Disposition Co-Pilot",
+            "problem_statement": "Agents spend ~94s per call on manual CRM disposition and PTP note entry, reducing active customer talk time.",
+            "affected_users": [
+              "Collections Agents (AGT-*)",
+              "Floor Supervisors",
+              "QA Auditors"
+            ],
+            "business_impact": "Reducing wrap-up from 94s to <35s reclaims ~25% agent capacity across 60+ daily calls/agent.",
+            "proposed_solution": "Generate call transcript summary, suggested disposition code, and structured PTP fields immediately post-call; workflow mode: agent_hitl_confirmation_required.",
+            "alternatives_considered": [
+              "Rule-based IVR keywords only (rejected: poor accuracy on Hinglish/regional calls)",
+              "Fully autonomous CRM commit without agent review (flagged high compliance risk)",
+              "HITL Agent Co-Pilot with 1-click confirm/edit (recommended)"
+            ],
+            "dependencies": [
+              "Existing call audio archive in FinPulse Dialer",
+              "ASR transcription pipeline supporting Indian English & Hindi",
+              "CRM disposition API"
+            ],
+            "edge_cases": [
+              "Low ASR confidence (<0.75) falls back to manual disposition",
+              "Customer disputes or regulatory escalations force mandatory supervisor tag",
+              "No hallucinated PTP amount/date allowed without transcript quote"
+            ],
+            "open_questions": [
+              "Retention TTL for call transcripts under RBI data policy?",
+              "Multilingual coverage priority (Hindi, Tamil, Marathi)?"
+            ],
+            "acceptance_criteria": [
+              "Draft disposition & PTP note appear within 4 seconds of call end",
+              "Agent can accept/edit in <= 2 clicks",
+              "Zero unconfirmed PTP commitments committed to ledger"
+            ],
+            "success_metrics": [
+              "Reduce avg_wrapup_sec from 94s to <= 35s within 30 days",
+              "Disposition agreement rate >= 88% without edits",
+              "Zero compliance incidents on PTP accuracy"
+            ],
+            "new_decisions": [
+              {
+                "key": "ai_autonomy_mode",
+                "value": "agent_hitl_confirmation_required",
+                "stakeholder": "Meera (Ops Head)",
+                "locked": true
+              }
+            ],
+            "stakeholder_name": "Meera (Ops Head)",
+            "change_summary": "Structured PRD generated from Meera (Ops Head)'s clarified requirements.",
+            "ready_for_approval": true
+          },
+          "result_summary": "{'prd_id': 'PRD-0C398307', 'version': 1, 'status': 'PENDING_APPROVAL', 'agreed_decisions_count': 1, 'conflicts_detected': [], 'silent_overwrite_prevented': False}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123825"
+      },
+      {
+        "id": "AUD-13F2C509",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "create_ticket",
+        "details": {
+          "args": {
+            "ticket_type": "engineering_feature",
+            "title": "Implement AI Wrap-Up Co-Pilot (Pending PRD Sign-off)",
+            "description": "Linked to PRD-0C398307 v1.",
+            "assignee_team": "product_and_ai_eng",
+            "dependencies": [
+              "PRD Stakeholder Approval"
+            ],
+            "acceptance_criteria": [
+              "Draft appears <4s after call disconnect",
+              "HITL confirmation enforced before CRM commit"
+            ]
+          },
+          "result_summary": "{'ticket_id': 'TKT-7F46848F', 'status': 'OPEN', 'assignee_team': 'product_and_ai_eng'}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123825"
+      },
+      {
+        "id": "AUD-782C4E86",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "read_sandbox_code",
+        "details": {
+          "args": {
+            "relative_path": "docs/product_capabilities.md"
+          },
+          "result_summary": "{'path': 'docs/product_capabilities.md', 'line_count': 17, 'content': '1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n2: \\n3: Last updated: 2026-11-15\\n4: Owner: Core Collections Product Team\\n5: \\n6: ## 1. Existing Modules\\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enf"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123824"
+      },
+      {
+        "id": "AUD-B203AA04",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "update_classification",
+        "details": {
+          "args": {
+            "classification": "new_feature",
+            "confidence": 0.91,
+            "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+            "evidence": [
+              "docs/product_capabilities.md",
+              "agent_metrics table"
+            ]
+          },
+          "result_summary": "{'previous_classification': 'new_feature', 'classification': 'new_feature', 'reclassified': False, 'history_count': 1}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123824"
+      },
+      {
+        "id": "AUD-F1E6A0F4",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "search_knowledge_base",
+        "details": {
+          "args": {
+            "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s.",
+            "limit": 4
+          },
+          "result_summary": "{'count': 4, 'items': [{'id': 'KB-DOC-001', 'kind': 'product_doc', 'title': 'FinPulse Collections & Dialer Existing Capabilities', 'content': '# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n\\nLast updated: 2026-11-15\\nOwner: Core Collections Product Team\\n\\n## 1. Existing Modules\\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n- **Outbound Dialer (`/dialer/call`)"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123823"
+      },
+      {
+        "id": "AUD-F877D68B",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "query_sandbox_db",
+        "details": {
+          "args": {
+            "sql": "SELECT * FROM agent_metrics"
+          },
+          "result_summary": "{'row_count': 3, 'rows': [{'agent_id': 'AGT-12', 'metric_date': '2026-12-12', 'calls_handled': 62, 'avg_handle_sec': 195, 'avg_wrapup_sec': 96, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 18.4}, {'agent_id': 'AGT-19', 'metric_date': '2026-12-12', 'calls_handled': 58, 'avg_handle_sec': 210, 'avg_wrapup_sec': 92, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 16.9}, {'agent_id': 'AGT-24', 'metric_date': '2026-12-12', 'calls_handled': 65, 'avg_handle_sec': 188, 'avg_wrapup_sec': 94, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 19.2}]}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123823"
+      },
+      {
+        "id": "AUD-1C2B3457",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "check_duplicate_cases",
+        "details": {
+          "args": {
+            "query": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s."
+          },
+          "result_summary": "{'matches': []}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.123821"
+      },
+      {
+        "id": "AUD-3BFC8E53",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "AGENT_TURN",
+        "action": "respond",
+        "details": {
+          "thread_id": "THR-9BE3880E",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification"
+          ],
+          "classification": "new_feature",
+          "case_status": "INVESTIGATING"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 3,
+        "created_at": "2026-12-13T06:52:53.096562"
+      },
+      {
+        "id": "AUD-65A245E1",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "read_sandbox_code",
+        "details": {
+          "args": {
+            "relative_path": "docs/product_capabilities.md"
+          },
+          "result_summary": "{'path': 'docs/product_capabilities.md', 'line_count': 17, 'content': '1: # FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n2: \\n3: Last updated: 2026-11-15\\n4: Owner: Core Collections Product Team\\n5: \\n6: ## 1. Existing Modules\\n7: - **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n8: - **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enf"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096561"
+      },
+      {
+        "id": "AUD-6B132489",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "update_classification",
+        "details": {
+          "args": {
+            "classification": "new_feature",
+            "confidence": 0.91,
+            "rationale": "Classified as new_feature after checking existing capabilities and HIST-PRD-019.",
+            "evidence": [
+              "docs/product_capabilities.md",
+              "agent_metrics table"
+            ]
+          },
+          "result_summary": "{'previous_classification': 'pending', 'classification': 'new_feature', 'reclassified': False, 'history_count': 1}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096561"
+      },
+      {
+        "id": "AUD-20E91ABF",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "search_knowledge_base",
+        "details": {
+          "args": {
+            "query": "We need AI to improve agent productivity.",
+            "limit": 4
+          },
+          "result_summary": "{'count': 4, 'items': [{'id': 'KB-DOC-001', 'kind': 'product_doc', 'title': 'FinPulse Collections & Dialer Existing Capabilities', 'content': '# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n\\nLast updated: 2026-11-15\\nOwner: Core Collections Product Team\\n\\n## 1. Existing Modules\\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n- **Outbound Dialer (`/dialer/call`)"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096560"
+      },
+      {
+        "id": "AUD-4DA7B0E1",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "query_sandbox_db",
+        "details": {
+          "args": {
+            "sql": "SELECT * FROM agent_metrics"
+          },
+          "result_summary": "{'row_count': 3, 'rows': [{'agent_id': 'AGT-12', 'metric_date': '2026-12-12', 'calls_handled': 62, 'avg_handle_sec': 195, 'avg_wrapup_sec': 96, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 18.4}, {'agent_id': 'AGT-19', 'metric_date': '2026-12-12', 'calls_handled': 58, 'avg_handle_sec': 210, 'avg_wrapup_sec': 92, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 16.9}, {'agent_id': 'AGT-24', 'metric_date': '2026-12-12', 'calls_handled': 65, 'avg_handle_sec': 188, 'avg_wrapup_sec': 94, 'qa_sampled_pct': 2.5, 'collection_rate_pct': 19.2}]}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096560"
+      },
+      {
+        "id": "AUD-FD65A3BE",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "check_duplicate_cases",
+        "details": {
+          "args": {
+            "query": "We need AI to improve agent productivity."
+          },
+          "result_summary": "{'matches': []}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.096558"
+      }
+    ]
+  }
+}

@@ -14,3 +14,14 @@ backend/data/
 .pytest_cache/
 .DS_Store
 evals/results/*.tmp
+
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.next/
+__pycache__/
+*.log
+.DS_Store

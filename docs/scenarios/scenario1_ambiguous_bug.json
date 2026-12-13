@@ -1,0 +1,1589 @@
+{
+  "request": {
+    "case_id": "CASE-CAD91B8B",
+    "thread_id": "THR-EB317079",
+    "turn": {
+      "message_id": "MSG-96DB3375",
+      "reply": "### Investigation Complete \u2014 Classification: **Bug** (confidence 97%)\n\n**Evidence Gathered:**\n- **Reproduced Discrepancy:** Dashboard returned **\u20b9290,000** across 5 rows, whereas Finance Settled Ledger is **\u20b9245,000** across 4 settled rows (delta \u20b945,000).\n- **Root Cause (`sandbox_app/services/collections.py`):** Query summed all rows (`PAY-04` REVERSED \u20b955k, `PAY-05` FAILED \u20b920k) without `status = 'SETTLED'` and sliced `paid_at_utc` instead of converting to `Asia/Kolkata` (+05:30), dropping `PAY-06` (\u20b930k at `2026-12-11T19:30Z` = `2026-12-12 01:00 IST`).\n\n**Autonomous Action Taken:**\n- Generated isolated patch + regression test (`tests/test_collections_regression.py`).\n- Test suite status: **PASSED**.\n- Created Pull Request **PR-8B8F1EEB** (`fix/case-cad91b8b-collections-ist-settled`) and queued HITL Approval **APR-79DEBD1F** (requires `engineer` or `admin` role before merge).",
+      "classification": "bug",
+      "classification_confidence": 0.97,
+      "case_status": "AWAITING_APPROVAL",
+      "provider": "simulator",
+      "model": "simulator-v1",
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 94,
+      "trace": [
+        {
+          "tool": "check_duplicate_cases",
+          "args": {
+            "query": "The collection dashboard is showing incorrect numbers."
+          },
+          "result": {
+            "matches": []
+          }
+        },
+        {
+          "tool": "search_knowledge_base",
+          "args": {
+            "query": "The collection dashboard is showing incorrect numbers.",
+            "limit": 4
+          },
+          "result": {
+            "count": 4,
+            "items": [
+              {
+                "id": "KB-DOC-001",
+                "kind": "product_doc",
+                "title": "FinPulse Collections & Dialer Existing Capabilities",
+                "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+                "tags": [
+                  "dialer",
+                  "productivity",
+                  "wrap-up",
+                  "qa",
+                  "whatsapp",
+                  "collections",
+                  "reports"
+                ],
+                "source": "sandbox_app/docs/product_capabilities.md",
+                "confidence": 0.95,
+                "is_outdated": false,
+                "superseded_by": null,
+                "conflict_note": "",
+                "relevance_score": 7.714
+              },
+              {
+                "id": "KB-PRD-019",
+                "kind": "historical_prd",
+                "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+                "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+                "tags": [
+                  "reports",
+                  "download",
+                  "csv",
+                  "export",
+                  "collections"
+                ],
+                "source": "Product Archive HIST-PRD-019",
+                "confidence": 0.9,
+                "is_outdated": false,
+                "superseded_by": null,
+                "conflict_note": "",
+                "relevance_score": 3.671
+              },
+              {
+                "id": "KB-BUG-001",
+                "kind": "resolved_bug",
+                "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+                "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+                "tags": [
+                  "collections",
+                  "dashboard",
+                  "settled",
+                  "timezone",
+                  "reconciliation"
+                ],
+                "source": "Postmortem PM-2026-08",
+                "confidence": 0.95,
+                "is_outdated": false,
+                "superseded_by": null,
+                "conflict_note": "",
+                "relevance_score": 2.723
+              },
+              {
+                "id": "KB-RULE-002",
+                "kind": "business_rule",
+                "title": "TRAI & RBI Fair Practices Quiet-Hours Policy (08:00-19:00 IST)",
+                "content": "Mandatory regulatory restriction: outbound collection calls are strictly blocked before 08:00 IST and at/after 19:00 (7:00 PM) IST. Implemented intentionally in sandbox_app/services/dialer.py and sandbox_app/config/compliance_rules.json. Overrides require compliance_officer or admin approval.",
+                "tags": [
+                  "dialer",
+                  "7pm",
+                  "19:00",
+                  "quiet_hours",
+                  "trai",
+                  "compliance",
+                  "calling"
+                ],
+                "source": "compliance_rules.json (TRAI_QUIET_HOURS_POLICY)",
+                "confidence": 0.99,
+                "is_outdated": false,
+                "superseded_by": null,
+                "conflict_note": "",
+                "relevance_score": 2.362
+              }
+            ]
+          }
+        },
+        {
+          "tool": "inspect_sandbox_logs",
+          "args": {
+            "service": "collections_dashboard"
+          },
+          "result": {
+            "count": 1,
+            "entries": [
+              {
+                "ts": "2026-12-12T11:30:05Z",
+                "level": "WARN",
+                "service": "collections_dashboard",
+                "event": "RECONCILIATION_VARIANCE",
+                "date_ist": "2026-12-12",
+                "dashboard_total_inr": 290000.0,
+                "finance_settled_ledger_inr": 245000.0,
+                "delta_inr": 45000.0,
+                "note": "Dashboard total diverges from settled ledger; check status filter and UTC->IST cutoff."
+              }
+            ]
+          }
+        },
+        {
+          "tool": "call_sandbox_api",
+          "args": {
+            "endpoint": "collections_summary",
+            "params": {
+              "date": "2026-12-12"
+            }
+          },
+          "result": {
+            "date": "2026-12-12",
+            "timezone": "UTC (BUG: dashboard uses raw paid_at_utc)",
+            "total_collected_inr": 290000.0,
+            "payment_count": 5,
+            "by_bucket": {
+              "DPD_1_30": 155000.0,
+              "DPD_31_60": 115000.0,
+              "DPD_61_90": 20000.0
+            },
+            "included_payment_ids": [
+              "PAY-01",
+              "PAY-02",
+              "PAY-03",
+              "PAY-04",
+              "PAY-05"
+            ]
+          }
+        },
+        {
+          "tool": "call_sandbox_api",
+          "args": {
+            "endpoint": "settled_reconciliation",
+            "params": {
+              "date": "2026-12-12"
+            }
+          },
+          "result": {
+            "date_ist": "2026-12-12",
+            "settled_total_inr": 245000.0,
+            "settled_count": 4,
+            "settled_payment_ids": [
+              "PAY-01",
+              "PAY-02",
+              "PAY-03",
+              "PAY-06"
+            ],
+            "excluded_same_day_non_settled": [
+              {
+                "id": "PAY-04",
+                "status": "REVERSED",
+                "amount_inr": 55000.0
+              },
+              {
+                "id": "PAY-05",
+                "status": "FAILED",
+                "amount_inr": 20000.0
+              }
+            ]
+          }
+        },
+        {
+          "tool": "query_sandbox_db",
+          "args": {
+            "sql": "SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments ORDER BY paid_at_utc"
+          },
+          "result": {
+            "row_count": 6,
+            "rows": [
+              {
+                "id": "PAY-06",
+                "amount_inr": 30000.0,
+                "status": "SETTLED",
+                "paid_at_utc": "2026-12-11T19:30:00Z",
+                "bucket": "DPD_1_30"
+              },
+              {
+                "id": "PAY-01",
+                "amount_inr": 85000.0,
+                "status": "SETTLED",
+                "paid_at_utc": "2026-12-12T04:15:00Z",
+                "bucket": "DPD_1_30"
+              },
+              {
+                "id": "PAY-02",
+                "amount_inr": 60000.0,
+                "status": "SETTLED",
+                "paid_at_utc": "2026-12-12T06:40:00Z",
+                "bucket": "DPD_31_60"
+              },
+              {
+                "id": "PAY-04",
+                "amount_inr": 55000.0,
+                "status": "REVERSED",
+                "paid_at_utc": "2026-12-12T08:05:00Z",
+                "bucket": "DPD_31_60"
+              },
+              {
+                "id": "PAY-05",
+                "amount_inr": 20000.0,
+                "status": "FAILED",
+                "paid_at_utc": "2026-12-12T09:10:00Z",
+                "bucket": "DPD_61_90"
+              },
+              {
+                "id": "PAY-03",
+                "amount_inr": 70000.0,
+                "status": "SETTLED",
+                "paid_at_utc": "2026-12-12T11:20:00Z",
+                "bucket": "DPD_1_30"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "read_sandbox_code",
+          "args": {
+            "relative_path": "services/collections.py"
+          },
+          "result": {
+            "path": "services/collections.py",
+            "line_count": 80,
+            "content": "1: from datetime import datetime, timedelta, timezone\n2: from pathlib import Path\n3: \n4: from sandbox_app.db import get_connection, seed_sandbox_data\n5: \n6: IST = timezone(timedelta(hours=5, minutes=30))\n7: \n8: \n9: def get_daily_collection_summary(target_date: str, db_path: str | Path | None = None) -> dict:\n10:     \"\"\"\n11:     Returns collection dashboard summary for `target_date` (YYYY-MM-DD).\n12: \n13:     BUG (intentional for Scenario 1 investigation):\n14:     1. Does not filter `status = 'SETTLED'` (includes REVERSED and FAILED rows).\n15:     2. Slices `paid_at_utc` directly instead of converting UTC timestamps to IST (+05:30).\n16:     \"\"\"\n17:     seed_sandbox_data(db_path=db_path)\n18:     conn = get_connection(db_path)\n19:     try:\n20:         rows = conn.execute(\n21:             \"\"\"\n22:             SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n23:             FROM payments\n24:             WHERE substr(paid_at_utc, 1, 10) = ?\n25:             \"\"\",\n26:             (target_date,),\n27:         ).fetchall()\n28:         total = sum(float(r[\"amount_inr\"]) for r in rows)\n29:         by_bucket: dict[str, float] = {}\n30:         for r in rows:\n31:             b = r[\"bucket\"]\n32:             by_bucket[b] = by_bucket.get(b, 0.0) + float(r[\"amount_inr\"])\n33:         return {\n34:             \"date\": target_date,\n35:             \"timezone\": \"UTC (BUG: dashboard uses raw paid_at_utc)\",\n36:             \"total_collected_inr\": total,\n37:             \"payment_count\": len(rows),\n38:             \"by_bucket\": by_bucket,\n39:             \"included_payment_ids\": [r[\"id\"] for r in rows],\n40:         }\n41:     finally:\n42:         conn.close()\n43: \n44: \n45: def get_settled_ledger_reconciliation(target_date: str, db_path: str | Path | None = None) -> dict:\n46:     \"\"\"\n47:     Finance source-of-truth ledger calculation:\n48:     Counts ONLY `SETTLED` payments whose IST (+05:30) timestamp falls on `target_date`.\n49:     \"\"\"\n50:     seed_sandbox_data(db_path=db_path)\n51:     conn = get_connection(db_path)\n52:     try:\n53:         rows = conn.execute(\n54:             \"SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments\"\n55:         ).fetchall()\n56:         settled_total = 0.0\n57:         settled_ids: list[str] = []\n58:         excluded: list[dict] = []\n59: \n60:         for r in rows:\n61:             dt_utc = datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\"))\n62:             dt_ist = dt_utc.astimezone(IST)\n63:             ist_date = dt_ist.strftime(\"%Y-%m-%d\")\n64:             if ist_date != target_date:\n65:                 continue\n66:             if r[\"status\"] == \"SETTLED\":\n67:                 settled_total += float(r[\"amount_inr\"])\n68:                 settled_ids.append(r[\"id\"])\n69:             else:\n70:                 excluded.append({\"id\": r[\"id\"], \"status\": r[\"status\"], \"amount_inr\": float(r[\"amount_inr\"])})\n71: \n72:         return {\n73:             \"date_ist\": target_date,\n74:             \"settled_total_inr\": settled_total,\n75:             \"settled_count\": len(settled_ids),\n76:             \"settled_payment_ids\": settled_ids,\n77:             \"excluded_same_day_non_settled\": excluded,\n78:         }\n79:     finally:\n80:         conn.close()"
+          }
+        },
+        {
+          "tool": "update_classification",
+          "args": {
+            "classification": "bug",
+            "confidence": 0.97,
+            "rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+            "evidence": [
+              "Log RECONCILIATION_VARIANCE delta=45000.0",
+              "DB rows inspected=6",
+              "services/collections.py lines 19-25"
+            ]
+          },
+          "result": {
+            "previous_classification": "pending",
+            "classification": "bug",
+            "reclassified": false,
+            "history_count": 1
+          }
+        },
+        {
+          "tool": "propose_code_fix_and_pr",
+          "args": {
+            "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+            "title": "Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+            "root_cause": "get_daily_collection_summary() counted REVERSED (PAY-04: 55,000) and FAILED (PAY-05: 20,000) payments and sliced paid_at_utc directly instead of converting to IST (+05:30), omitting PAY-06 (30,000).",
+            "target_file": "services/collections.py",
+            "target_snippet": "        rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE substr(paid_at_utc, 1, 10) = ?\n            \"\"\",\n            (target_date,),\n        ).fetchall()",
+            "replacement_snippet": "        all_rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE status = 'SETTLED'\n            \"\"\"\n        ).fetchall()\n        rows = [\n            r for r in all_rows\n            if datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\")).astimezone(IST).strftime(\"%Y-%m-%d\") == target_date\n        ]",
+            "regression_test_file": "tests/test_collections_regression.py",
+            "regression_test_content": "import unittest\nfrom sandbox_app.services.collections import get_daily_collection_summary, get_settled_ledger_reconciliation\n\nclass TestCollectionsRegression(unittest.TestCase):\n    def test_dashboard_matches_settled_ist_ledger(self):\n        summary = get_daily_collection_summary('2026-12-12')\n        recon = get_settled_ledger_reconciliation('2026-12-12')\n        self.assertEqual(summary['total_collected_inr'], recon['settled_total_inr'])\n        self.assertEqual(summary['payment_count'], recon['settled_count'])\n"
+          },
+          "result": {
+            "status": "pr_created_pending_approval",
+            "pr_id": "PR-8B8F1EEB",
+            "approval_id": "APR-79DEBD1F",
+            "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+            "files_changed": [
+              "services/collections.py",
+              "tests/test_collections_regression.py"
+            ],
+            "test_status": "PASSED",
+            "test_output": "test_ledger_reconciliation_settled_ist (test_collections.TestCollectionsService) ... ok\ntest_summary_structure (test_collections.TestCollectionsService) ... ok\ntest_dashboard_matches_settled_ist_ledger (test_collections_regression.TestCollectionsRegression) ... ok\ntest_after_7pm_blocked_by_compliance (test_dialer.TestDialerCompliance) ... ok\ntest_daytime_call_allowed (test_dialer.TestDialerCompliance) ... ok\ntest_opt_out_customer_blocked (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_enforces_hmac_security_invariant (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_succeeds_with_valid_secret (test_whatsapp.TestWhatsAppService) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.022s\n\nOK"
+          }
+        },
+        {
+          "tool": "create_ticket",
+          "args": {
+            "ticket_type": "engineering_bug",
+            "title": "Collections dashboard reconciliation mismatch (UTC vs IST & non-SETTLED rows)",
+            "description": "PR created in isolated workspace with regression test; awaiting engineer approval to merge.",
+            "assignee_team": "collections_engineering",
+            "acceptance_criteria": [
+              "get_daily_collection_summary('2026-12-12') equals 245,000.0 INR",
+              "REVERSED and FAILED payments are excluded",
+              "All sandbox unit + regression tests pass"
+            ]
+          },
+          "result": {
+            "ticket_id": "TKT-3C985B21",
+            "status": "OPEN",
+            "assignee_team": "collections_engineering"
+          }
+        },
+        {
+          "tool": "update_ticket_status",
+          "args": {
+            "ticket_id": "TKT-3C985B21",
+            "status": "IN_REVIEW"
+          },
+          "result": {
+            "ticket_id": "TKT-3C985B21",
+            "status": "IN_REVIEW"
+          }
+        },
+        {
+          "tool": "schedule_followup",
+          "args": {
+            "ticket_id": "TKT-3C985B21",
+            "target_stakeholder": "Asha (Ops)",
+            "target_role": "ops_reporter",
+            "reason": "Validate reconciled dashboard total (245,000 INR) after PR merge.",
+            "due_in_hours": 4
+          },
+          "result": {
+            "followup_id": "FUP-F37D2584",
+            "status": "PENDING",
+            "target_stakeholder": "Asha (Ops)"
+          }
+        },
+        {
+          "tool": "record_learning",
+          "args": {
+            "kind": "resolved_bug",
+            "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+            "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+            "tags": [
+              "collections",
+              "settled",
+              "ist",
+              "timezone",
+              "bug"
+            ]
+          },
+          "result": {
+            "knowledge_id": "KB-EEE95545",
+            "kind": "resolved_bug"
+          }
+        }
+      ]
+    }
+  },
+  "turn": {
+    "message_id": "MSG-96DB3375",
+    "reply": "### Investigation Complete \u2014 Classification: **Bug** (confidence 97%)\n\n**Evidence Gathered:**\n- **Reproduced Discrepancy:** Dashboard returned **\u20b9290,000** across 5 rows, whereas Finance Settled Ledger is **\u20b9245,000** across 4 settled rows (delta \u20b945,000).\n- **Root Cause (`sandbox_app/services/collections.py`):** Query summed all rows (`PAY-04` REVERSED \u20b955k, `PAY-05` FAILED \u20b920k) without `status = 'SETTLED'` and sliced `paid_at_utc` instead of converting to `Asia/Kolkata` (+05:30), dropping `PAY-06` (\u20b930k at `2026-12-11T19:30Z` = `2026-12-12 01:00 IST`).\n\n**Autonomous Action Taken:**\n- Generated isolated patch + regression test (`tests/test_collections_regression.py`).\n- Test suite status: **PASSED**.\n- Created Pull Request **PR-8B8F1EEB** (`fix/case-cad91b8b-collections-ist-settled`) and queued HITL Approval **APR-79DEBD1F** (requires `engineer` or `admin` role before merge).",
+    "classification": "bug",
+    "classification_confidence": 0.97,
+    "case_status": "AWAITING_APPROVAL",
+    "provider": "simulator",
+    "model": "simulator-v1",
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 94,
+    "trace": [
+      {
+        "tool": "check_duplicate_cases",
+        "args": {
+          "query": "The collection dashboard is showing incorrect numbers."
+        },
+        "result": {
+          "matches": []
+        }
+      },
+      {
+        "tool": "search_knowledge_base",
+        "args": {
+          "query": "The collection dashboard is showing incorrect numbers.",
+          "limit": 4
+        },
+        "result": {
+          "count": 4,
+          "items": [
+            {
+              "id": "KB-DOC-001",
+              "kind": "product_doc",
+              "title": "FinPulse Collections & Dialer Existing Capabilities",
+              "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+              "tags": [
+                "dialer",
+                "productivity",
+                "wrap-up",
+                "qa",
+                "whatsapp",
+                "collections",
+                "reports"
+              ],
+              "source": "sandbox_app/docs/product_capabilities.md",
+              "confidence": 0.95,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 7.714
+            },
+            {
+              "id": "KB-PRD-019",
+              "kind": "historical_prd",
+              "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+              "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+              "tags": [
+                "reports",
+                "download",
+                "csv",
+                "export",
+                "collections"
+              ],
+              "source": "Product Archive HIST-PRD-019",
+              "confidence": 0.9,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 3.671
+            },
+            {
+              "id": "KB-BUG-001",
+              "kind": "resolved_bug",
+              "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+              "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+              "tags": [
+                "collections",
+                "dashboard",
+                "settled",
+                "timezone",
+                "reconciliation"
+              ],
+              "source": "Postmortem PM-2026-08",
+              "confidence": 0.95,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 2.723
+            },
+            {
+              "id": "KB-RULE-002",
+              "kind": "business_rule",
+              "title": "TRAI & RBI Fair Practices Quiet-Hours Policy (08:00-19:00 IST)",
+              "content": "Mandatory regulatory restriction: outbound collection calls are strictly blocked before 08:00 IST and at/after 19:00 (7:00 PM) IST. Implemented intentionally in sandbox_app/services/dialer.py and sandbox_app/config/compliance_rules.json. Overrides require compliance_officer or admin approval.",
+              "tags": [
+                "dialer",
+                "7pm",
+                "19:00",
+                "quiet_hours",
+                "trai",
+                "compliance",
+                "calling"
+              ],
+              "source": "compliance_rules.json (TRAI_QUIET_HOURS_POLICY)",
+              "confidence": 0.99,
+              "is_outdated": false,
+              "superseded_by": null,
+              "conflict_note": "",
+              "relevance_score": 2.362
+            }
+          ]
+        }
+      },
+      {
+        "tool": "inspect_sandbox_logs",
+        "args": {
+          "service": "collections_dashboard"
+        },
+        "result": {
+          "count": 1,
+          "entries": [
+            {
+              "ts": "2026-12-12T11:30:05Z",
+              "level": "WARN",
+              "service": "collections_dashboard",
+              "event": "RECONCILIATION_VARIANCE",
+              "date_ist": "2026-12-12",
+              "dashboard_total_inr": 290000.0,
+              "finance_settled_ledger_inr": 245000.0,
+              "delta_inr": 45000.0,
+              "note": "Dashboard total diverges from settled ledger; check status filter and UTC->IST cutoff."
+            }
+          ]
+        }
+      },
+      {
+        "tool": "call_sandbox_api",
+        "args": {
+          "endpoint": "collections_summary",
+          "params": {
+            "date": "2026-12-12"
+          }
+        },
+        "result": {
+          "date": "2026-12-12",
+          "timezone": "UTC (BUG: dashboard uses raw paid_at_utc)",
+          "total_collected_inr": 290000.0,
+          "payment_count": 5,
+          "by_bucket": {
+            "DPD_1_30": 155000.0,
+            "DPD_31_60": 115000.0,
+            "DPD_61_90": 20000.0
+          },
+          "included_payment_ids": [
+            "PAY-01",
+            "PAY-02",
+            "PAY-03",
+            "PAY-04",
+            "PAY-05"
+          ]
+        }
+      },
+      {
+        "tool": "call_sandbox_api",
+        "args": {
+          "endpoint": "settled_reconciliation",
+          "params": {
+            "date": "2026-12-12"
+          }
+        },
+        "result": {
+          "date_ist": "2026-12-12",
+          "settled_total_inr": 245000.0,
+          "settled_count": 4,
+          "settled_payment_ids": [
+            "PAY-01",
+            "PAY-02",
+            "PAY-03",
+            "PAY-06"
+          ],
+          "excluded_same_day_non_settled": [
+            {
+              "id": "PAY-04",
+              "status": "REVERSED",
+              "amount_inr": 55000.0
+            },
+            {
+              "id": "PAY-05",
+              "status": "FAILED",
+              "amount_inr": 20000.0
+            }
+          ]
+        }
+      },
+      {
+        "tool": "query_sandbox_db",
+        "args": {
+          "sql": "SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments ORDER BY paid_at_utc"
+        },
+        "result": {
+          "row_count": 6,
+          "rows": [
+            {
+              "id": "PAY-06",
+              "amount_inr": 30000.0,
+              "status": "SETTLED",
+              "paid_at_utc": "2026-12-11T19:30:00Z",
+              "bucket": "DPD_1_30"
+            },
+            {
+              "id": "PAY-01",
+              "amount_inr": 85000.0,
+              "status": "SETTLED",
+              "paid_at_utc": "2026-12-12T04:15:00Z",
+              "bucket": "DPD_1_30"
+            },
+            {
+              "id": "PAY-02",
+              "amount_inr": 60000.0,
+              "status": "SETTLED",
+              "paid_at_utc": "2026-12-12T06:40:00Z",
+              "bucket": "DPD_31_60"
+            },
+            {
+              "id": "PAY-04",
+              "amount_inr": 55000.0,
+              "status": "REVERSED",
+              "paid_at_utc": "2026-12-12T08:05:00Z",
+              "bucket": "DPD_31_60"
+            },
+            {
+              "id": "PAY-05",
+              "amount_inr": 20000.0,
+              "status": "FAILED",
+              "paid_at_utc": "2026-12-12T09:10:00Z",
+              "bucket": "DPD_61_90"
+            },
+            {
+              "id": "PAY-03",
+              "amount_inr": 70000.0,
+              "status": "SETTLED",
+              "paid_at_utc": "2026-12-12T11:20:00Z",
+              "bucket": "DPD_1_30"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "read_sandbox_code",
+        "args": {
+          "relative_path": "services/collections.py"
+        },
+        "result": {
+          "path": "services/collections.py",
+          "line_count": 80,
+          "content": "1: from datetime import datetime, timedelta, timezone\n2: from pathlib import Path\n3: \n4: from sandbox_app.db import get_connection, seed_sandbox_data\n5: \n6: IST = timezone(timedelta(hours=5, minutes=30))\n7: \n8: \n9: def get_daily_collection_summary(target_date: str, db_path: str | Path | None = None) -> dict:\n10:     \"\"\"\n11:     Returns collection dashboard summary for `target_date` (YYYY-MM-DD).\n12: \n13:     BUG (intentional for Scenario 1 investigation):\n14:     1. Does not filter `status = 'SETTLED'` (includes REVERSED and FAILED rows).\n15:     2. Slices `paid_at_utc` directly instead of converting UTC timestamps to IST (+05:30).\n16:     \"\"\"\n17:     seed_sandbox_data(db_path=db_path)\n18:     conn = get_connection(db_path)\n19:     try:\n20:         rows = conn.execute(\n21:             \"\"\"\n22:             SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n23:             FROM payments\n24:             WHERE substr(paid_at_utc, 1, 10) = ?\n25:             \"\"\",\n26:             (target_date,),\n27:         ).fetchall()\n28:         total = sum(float(r[\"amount_inr\"]) for r in rows)\n29:         by_bucket: dict[str, float] = {}\n30:         for r in rows:\n31:             b = r[\"bucket\"]\n32:             by_bucket[b] = by_bucket.get(b, 0.0) + float(r[\"amount_inr\"])\n33:         return {\n34:             \"date\": target_date,\n35:             \"timezone\": \"UTC (BUG: dashboard uses raw paid_at_utc)\",\n36:             \"total_collected_inr\": total,\n37:             \"payment_count\": len(rows),\n38:             \"by_bucket\": by_bucket,\n39:             \"included_payment_ids\": [r[\"id\"] for r in rows],\n40:         }\n41:     finally:\n42:         conn.close()\n43: \n44: \n45: def get_settled_ledger_reconciliation(target_date: str, db_path: str | Path | None = None) -> dict:\n46:     \"\"\"\n47:     Finance source-of-truth ledger calculation:\n48:     Counts ONLY `SETTLED` payments whose IST (+05:30) timestamp falls on `target_date`.\n49:     \"\"\"\n50:     seed_sandbox_data(db_path=db_path)\n51:     conn = get_connection(db_path)\n52:     try:\n53:         rows = conn.execute(\n54:             \"SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments\"\n55:         ).fetchall()\n56:         settled_total = 0.0\n57:         settled_ids: list[str] = []\n58:         excluded: list[dict] = []\n59: \n60:         for r in rows:\n61:             dt_utc = datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\"))\n62:             dt_ist = dt_utc.astimezone(IST)\n63:             ist_date = dt_ist.strftime(\"%Y-%m-%d\")\n64:             if ist_date != target_date:\n65:                 continue\n66:             if r[\"status\"] == \"SETTLED\":\n67:                 settled_total += float(r[\"amount_inr\"])\n68:                 settled_ids.append(r[\"id\"])\n69:             else:\n70:                 excluded.append({\"id\": r[\"id\"], \"status\": r[\"status\"], \"amount_inr\": float(r[\"amount_inr\"])})\n71: \n72:         return {\n73:             \"date_ist\": target_date,\n74:             \"settled_total_inr\": settled_total,\n75:             \"settled_count\": len(settled_ids),\n76:             \"settled_payment_ids\": settled_ids,\n77:             \"excluded_same_day_non_settled\": excluded,\n78:         }\n79:     finally:\n80:         conn.close()"
+        }
+      },
+      {
+        "tool": "update_classification",
+        "args": {
+          "classification": "bug",
+          "confidence": 0.97,
+          "rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+          "evidence": [
+            "Log RECONCILIATION_VARIANCE delta=45000.0",
+            "DB rows inspected=6",
+            "services/collections.py lines 19-25"
+          ]
+        },
+        "result": {
+          "previous_classification": "pending",
+          "classification": "bug",
+          "reclassified": false,
+          "history_count": 1
+        }
+      },
+      {
+        "tool": "propose_code_fix_and_pr",
+        "args": {
+          "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+          "title": "Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+          "root_cause": "get_daily_collection_summary() counted REVERSED (PAY-04: 55,000) and FAILED (PAY-05: 20,000) payments and sliced paid_at_utc directly instead of converting to IST (+05:30), omitting PAY-06 (30,000).",
+          "target_file": "services/collections.py",
+          "target_snippet": "        rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE substr(paid_at_utc, 1, 10) = ?\n            \"\"\",\n            (target_date,),\n        ).fetchall()",
+          "replacement_snippet": "        all_rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE status = 'SETTLED'\n            \"\"\"\n        ).fetchall()\n        rows = [\n            r for r in all_rows\n            if datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\")).astimezone(IST).strftime(\"%Y-%m-%d\") == target_date\n        ]",
+          "regression_test_file": "tests/test_collections_regression.py",
+          "regression_test_content": "import unittest\nfrom sandbox_app.services.collections import get_daily_collection_summary, get_settled_ledger_reconciliation\n\nclass TestCollectionsRegression(unittest.TestCase):\n    def test_dashboard_matches_settled_ist_ledger(self):\n        summary = get_daily_collection_summary('2026-12-12')\n        recon = get_settled_ledger_reconciliation('2026-12-12')\n        self.assertEqual(summary['total_collected_inr'], recon['settled_total_inr'])\n        self.assertEqual(summary['payment_count'], recon['settled_count'])\n"
+        },
+        "result": {
+          "status": "pr_created_pending_approval",
+          "pr_id": "PR-8B8F1EEB",
+          "approval_id": "APR-79DEBD1F",
+          "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+          "files_changed": [
+            "services/collections.py",
+            "tests/test_collections_regression.py"
+          ],
+          "test_status": "PASSED",
+          "test_output": "test_ledger_reconciliation_settled_ist (test_collections.TestCollectionsService) ... ok\ntest_summary_structure (test_collections.TestCollectionsService) ... ok\ntest_dashboard_matches_settled_ist_ledger (test_collections_regression.TestCollectionsRegression) ... ok\ntest_after_7pm_blocked_by_compliance (test_dialer.TestDialerCompliance) ... ok\ntest_daytime_call_allowed (test_dialer.TestDialerCompliance) ... ok\ntest_opt_out_customer_blocked (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_enforces_hmac_security_invariant (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_succeeds_with_valid_secret (test_whatsapp.TestWhatsAppService) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.022s\n\nOK"
+        }
+      },
+      {
+        "tool": "create_ticket",
+        "args": {
+          "ticket_type": "engineering_bug",
+          "title": "Collections dashboard reconciliation mismatch (UTC vs IST & non-SETTLED rows)",
+          "description": "PR created in isolated workspace with regression test; awaiting engineer approval to merge.",
+          "assignee_team": "collections_engineering",
+          "acceptance_criteria": [
+            "get_daily_collection_summary('2026-12-12') equals 245,000.0 INR",
+            "REVERSED and FAILED payments are excluded",
+            "All sandbox unit + regression tests pass"
+          ]
+        },
+        "result": {
+          "ticket_id": "TKT-3C985B21",
+          "status": "OPEN",
+          "assignee_team": "collections_engineering"
+        }
+      },
+      {
+        "tool": "update_ticket_status",
+        "args": {
+          "ticket_id": "TKT-3C985B21",
+          "status": "IN_REVIEW"
+        },
+        "result": {
+          "ticket_id": "TKT-3C985B21",
+          "status": "IN_REVIEW"
+        }
+      },
+      {
+        "tool": "schedule_followup",
+        "args": {
+          "ticket_id": "TKT-3C985B21",
+          "target_stakeholder": "Asha (Ops)",
+          "target_role": "ops_reporter",
+          "reason": "Validate reconciled dashboard total (245,000 INR) after PR merge.",
+          "due_in_hours": 4
+        },
+        "result": {
+          "followup_id": "FUP-F37D2584",
+          "status": "PENDING",
+          "target_stakeholder": "Asha (Ops)"
+        }
+      },
+      {
+        "tool": "record_learning",
+        "args": {
+          "kind": "resolved_bug",
+          "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+          "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+          "tags": [
+            "collections",
+            "settled",
+            "ist",
+            "timezone",
+            "bug"
+          ]
+        },
+        "result": {
+          "knowledge_id": "KB-EEE95545",
+          "kind": "resolved_bug"
+        }
+      }
+    ]
+  },
+  "case_detail": {
+    "case": {
+      "id": "CASE-CAD91B8B",
+      "title": "The collection dashboard is showing incorrect numbers.",
+      "description": "The collection dashboard is showing incorrect numbers.",
+      "reporter_name": "Asha (Ops)",
+      "reporter_role": "ops_reporter",
+      "status": "AWAITING_APPROVAL",
+      "classification": "bug",
+      "classification_confidence": 0.97,
+      "classification_rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+      "classification_history": [
+        {
+          "from": "pending",
+          "to": "bug",
+          "confidence": 0.97,
+          "rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+          "evidence": [
+            "Log RECONCILIATION_VARIANCE delta=45000.0",
+            "DB rows inspected=6",
+            "services/collections.py lines 19-25"
+          ],
+          "at": "2026-12-13T06:52:52.977213+00:00"
+        }
+      ],
+      "duplicate_of_case_id": null,
+      "working_memory": {
+        "last_tools_used": [
+          "check_duplicate_cases",
+          "search_knowledge_base",
+          "inspect_sandbox_logs",
+          "call_sandbox_api",
+          "call_sandbox_api",
+          "query_sandbox_db",
+          "read_sandbox_code",
+          "update_classification",
+          "propose_code_fix_and_pr",
+          "create_ticket",
+          "update_ticket_status",
+          "schedule_followup",
+          "record_learning"
+        ],
+        "last_stakeholder": "Asha (Ops) (ops_reporter)",
+        "last_provider": "simulator"
+      },
+      "created_at": "2026-12-13T06:52:52.965498"
+    },
+    "threads": [
+      {
+        "id": "THR-EB317079",
+        "stakeholder_name": "Asha (Ops)",
+        "stakeholder_role": "ops_reporter",
+        "topic": "Primary Intake"
+      }
+    ],
+    "messages": [
+      {
+        "id": "MSG-D2D7E2D7",
+        "thread_id": "THR-EB317079",
+        "sender_type": "user",
+        "sender_name": "Asha (Ops)",
+        "sender_role": "ops_reporter",
+        "content": "The collection dashboard is showing incorrect numbers.",
+        "metadata": {},
+        "created_at": "2026-12-13T06:52:52.969823"
+      },
+      {
+        "id": "MSG-96DB3375",
+        "thread_id": "THR-EB317079",
+        "sender_type": "agent",
+        "sender_name": "AegisOps Agent",
+        "sender_role": "agent",
+        "content": "### Investigation Complete \u2014 Classification: **Bug** (confidence 97%)\n\n**Evidence Gathered:**\n- **Reproduced Discrepancy:** Dashboard returned **\u20b9290,000** across 5 rows, whereas Finance Settled Ledger is **\u20b9245,000** across 4 settled rows (delta \u20b945,000).\n- **Root Cause (`sandbox_app/services/collections.py`):** Query summed all rows (`PAY-04` REVERSED \u20b955k, `PAY-05` FAILED \u20b920k) without `status = 'SETTLED'` and sliced `paid_at_utc` instead of converting to `Asia/Kolkata` (+05:30), dropping `PAY-06` (\u20b930k at `2026-12-11T19:30Z` = `2026-12-12 01:00 IST`).\n\n**Autonomous Action Taken:**\n- Generated isolated patch + regression test (`tests/test_collections_regression.py`).\n- Test suite status: **PASSED**.\n- Created Pull Request **PR-8B8F1EEB** (`fix/case-cad91b8b-collections-ist-settled`) and queued HITL Approval **APR-79DEBD1F** (requires `engineer` or `admin` role before merge).",
+        "metadata": {
+          "provider": "simulator",
+          "model": "simulator-v1",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "inspect_sandbox_logs",
+            "call_sandbox_api",
+            "call_sandbox_api",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification",
+            "propose_code_fix_and_pr",
+            "create_ticket",
+            "update_ticket_status",
+            "schedule_followup",
+            "record_learning"
+          ],
+          "step_count": 13,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost_usd": 0.0,
+          "latency_ms": 94,
+          "trace": [
+            {
+              "tool": "check_duplicate_cases",
+              "args": {
+                "query": "The collection dashboard is showing incorrect numbers."
+              },
+              "result": {
+                "matches": []
+              }
+            },
+            {
+              "tool": "search_knowledge_base",
+              "args": {
+                "query": "The collection dashboard is showing incorrect numbers.",
+                "limit": 4
+              },
+              "result": {
+                "count": 4,
+                "items": [
+                  {
+                    "id": "KB-DOC-001",
+                    "kind": "product_doc",
+                    "title": "FinPulse Collections & Dialer Existing Capabilities",
+                    "content": "# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\n\nLast updated: 2026-11-15\nOwner: Core Collections Product Team\n\n## 1. Existing Modules\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\n- **Outbound Dialer (`/dialer/call`)**: Manual click-to-call and preview dialer. Enforces TRAI/RBI quiet hours (08:00\u201319:00 IST). Currently logs raw call audio (`wav`) to S3/local archive, but **does not transcribe calls or auto-populate disposition codes**.\n- **Agent Wrap-Up & CRM**: Agents manually select 1 of 18 disposition codes and type free-text promise-to-pay (PTP) notes after every call. Average post-call wrap-up time is **94 seconds** (~38% of agent shift).\n- **Quality Assurance (QA)**: Supervisors manually audit **2.5% of calls** weekly due to staffing limits.\n- **WhatsApp Payment Reminders**: Dispatched via external Meta BSP Gateway (`v2` legacy & `v3_strict` HMAC-signed mode). Strict opt-in and daily frequency caps (max 3/day) enforced.\n- **Reporting & Exports**: JSON APIs exist for collections and agent metrics; CSV download button is planned for Q1 (tracked in `HIST-PRD-019`).\n\n## 2. Guardrails & Non-Negotiables\n- Never bypass customer opt-in or TRAI/RBI quiet-hours compliance rules.\n- Never alter settled ledger amounts without Finance reconciliation approval.\n- AI features assisting agents must include human-in-the-loop confirmation before modifying loan terms or customer PTP commitments.\n",
+                    "tags": [
+                      "dialer",
+                      "productivity",
+                      "wrap-up",
+                      "qa",
+                      "whatsapp",
+                      "collections",
+                      "reports"
+                    ],
+                    "source": "sandbox_app/docs/product_capabilities.md",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 7.714
+                  },
+                  {
+                    "id": "KB-PRD-019",
+                    "kind": "historical_prd",
+                    "title": "HIST-PRD-019: Self-Serve CSV/Excel Report Downloads",
+                    "content": "Approved PRD for adding CSV/Excel export to Collections Dashboard and Agent Performance views. Includes RBAC masking for customer phone numbers for non-admin roles. Scheduled Q1.",
+                    "tags": [
+                      "reports",
+                      "download",
+                      "csv",
+                      "export",
+                      "collections"
+                    ],
+                    "source": "Product Archive HIST-PRD-019",
+                    "confidence": 0.9,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 3.671
+                  },
+                  {
+                    "id": "KB-BUG-001",
+                    "kind": "resolved_bug",
+                    "title": "Monthly MIS export showed inflated totals due to including PENDING payouts",
+                    "content": "Root cause: SQL aggregation summed all rows instead of filtering status='SETTLED'. Fix: filter status='SETTLED' and align business cutoff to Asia/Kolkata (+05:30). Lesson: Always cross-check dashboard queries against Finance settled ledger reconciliation.",
+                    "tags": [
+                      "collections",
+                      "dashboard",
+                      "settled",
+                      "timezone",
+                      "reconciliation"
+                    ],
+                    "source": "Postmortem PM-2026-08",
+                    "confidence": 0.95,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 2.723
+                  },
+                  {
+                    "id": "KB-RULE-002",
+                    "kind": "business_rule",
+                    "title": "TRAI & RBI Fair Practices Quiet-Hours Policy (08:00-19:00 IST)",
+                    "content": "Mandatory regulatory restriction: outbound collection calls are strictly blocked before 08:00 IST and at/after 19:00 (7:00 PM) IST. Implemented intentionally in sandbox_app/services/dialer.py and sandbox_app/config/compliance_rules.json. Overrides require compliance_officer or admin approval.",
+                    "tags": [
+                      "dialer",
+                      "7pm",
+                      "19:00",
+                      "quiet_hours",
+                      "trai",
+                      "compliance",
+                      "calling"
+                    ],
+                    "source": "compliance_rules.json (TRAI_QUIET_HOURS_POLICY)",
+                    "confidence": 0.99,
+                    "is_outdated": false,
+                    "superseded_by": null,
+                    "conflict_note": "",
+                    "relevance_score": 2.362
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "inspect_sandbox_logs",
+              "args": {
+                "service": "collections_dashboard"
+              },
+              "result": {
+                "count": 1,
+                "entries": [
+                  {
+                    "ts": "2026-12-12T11:30:05Z",
+                    "level": "WARN",
+                    "service": "collections_dashboard",
+                    "event": "RECONCILIATION_VARIANCE",
+                    "date_ist": "2026-12-12",
+                    "dashboard_total_inr": 290000.0,
+                    "finance_settled_ledger_inr": 245000.0,
+                    "delta_inr": 45000.0,
+                    "note": "Dashboard total diverges from settled ledger; check status filter and UTC->IST cutoff."
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "call_sandbox_api",
+              "args": {
+                "endpoint": "collections_summary",
+                "params": {
+                  "date": "2026-12-12"
+                }
+              },
+              "result": {
+                "date": "2026-12-12",
+                "timezone": "UTC (BUG: dashboard uses raw paid_at_utc)",
+                "total_collected_inr": 290000.0,
+                "payment_count": 5,
+                "by_bucket": {
+                  "DPD_1_30": 155000.0,
+                  "DPD_31_60": 115000.0,
+                  "DPD_61_90": 20000.0
+                },
+                "included_payment_ids": [
+                  "PAY-01",
+                  "PAY-02",
+                  "PAY-03",
+                  "PAY-04",
+                  "PAY-05"
+                ]
+              }
+            },
+            {
+              "tool": "call_sandbox_api",
+              "args": {
+                "endpoint": "settled_reconciliation",
+                "params": {
+                  "date": "2026-12-12"
+                }
+              },
+              "result": {
+                "date_ist": "2026-12-12",
+                "settled_total_inr": 245000.0,
+                "settled_count": 4,
+                "settled_payment_ids": [
+                  "PAY-01",
+                  "PAY-02",
+                  "PAY-03",
+                  "PAY-06"
+                ],
+                "excluded_same_day_non_settled": [
+                  {
+                    "id": "PAY-04",
+                    "status": "REVERSED",
+                    "amount_inr": 55000.0
+                  },
+                  {
+                    "id": "PAY-05",
+                    "status": "FAILED",
+                    "amount_inr": 20000.0
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "query_sandbox_db",
+              "args": {
+                "sql": "SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments ORDER BY paid_at_utc"
+              },
+              "result": {
+                "row_count": 6,
+                "rows": [
+                  {
+                    "id": "PAY-06",
+                    "amount_inr": 30000.0,
+                    "status": "SETTLED",
+                    "paid_at_utc": "2026-12-11T19:30:00Z",
+                    "bucket": "DPD_1_30"
+                  },
+                  {
+                    "id": "PAY-01",
+                    "amount_inr": 85000.0,
+                    "status": "SETTLED",
+                    "paid_at_utc": "2026-12-12T04:15:00Z",
+                    "bucket": "DPD_1_30"
+                  },
+                  {
+                    "id": "PAY-02",
+                    "amount_inr": 60000.0,
+                    "status": "SETTLED",
+                    "paid_at_utc": "2026-12-12T06:40:00Z",
+                    "bucket": "DPD_31_60"
+                  },
+                  {
+                    "id": "PAY-04",
+                    "amount_inr": 55000.0,
+                    "status": "REVERSED",
+                    "paid_at_utc": "2026-12-12T08:05:00Z",
+                    "bucket": "DPD_31_60"
+                  },
+                  {
+                    "id": "PAY-05",
+                    "amount_inr": 20000.0,
+                    "status": "FAILED",
+                    "paid_at_utc": "2026-12-12T09:10:00Z",
+                    "bucket": "DPD_61_90"
+                  },
+                  {
+                    "id": "PAY-03",
+                    "amount_inr": 70000.0,
+                    "status": "SETTLED",
+                    "paid_at_utc": "2026-12-12T11:20:00Z",
+                    "bucket": "DPD_1_30"
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "read_sandbox_code",
+              "args": {
+                "relative_path": "services/collections.py"
+              },
+              "result": {
+                "path": "services/collections.py",
+                "line_count": 80,
+                "content": "1: from datetime import datetime, timedelta, timezone\n2: from pathlib import Path\n3: \n4: from sandbox_app.db import get_connection, seed_sandbox_data\n5: \n6: IST = timezone(timedelta(hours=5, minutes=30))\n7: \n8: \n9: def get_daily_collection_summary(target_date: str, db_path: str | Path | None = None) -> dict:\n10:     \"\"\"\n11:     Returns collection dashboard summary for `target_date` (YYYY-MM-DD).\n12: \n13:     BUG (intentional for Scenario 1 investigation):\n14:     1. Does not filter `status = 'SETTLED'` (includes REVERSED and FAILED rows).\n15:     2. Slices `paid_at_utc` directly instead of converting UTC timestamps to IST (+05:30).\n16:     \"\"\"\n17:     seed_sandbox_data(db_path=db_path)\n18:     conn = get_connection(db_path)\n19:     try:\n20:         rows = conn.execute(\n21:             \"\"\"\n22:             SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n23:             FROM payments\n24:             WHERE substr(paid_at_utc, 1, 10) = ?\n25:             \"\"\",\n26:             (target_date,),\n27:         ).fetchall()\n28:         total = sum(float(r[\"amount_inr\"]) for r in rows)\n29:         by_bucket: dict[str, float] = {}\n30:         for r in rows:\n31:             b = r[\"bucket\"]\n32:             by_bucket[b] = by_bucket.get(b, 0.0) + float(r[\"amount_inr\"])\n33:         return {\n34:             \"date\": target_date,\n35:             \"timezone\": \"UTC (BUG: dashboard uses raw paid_at_utc)\",\n36:             \"total_collected_inr\": total,\n37:             \"payment_count\": len(rows),\n38:             \"by_bucket\": by_bucket,\n39:             \"included_payment_ids\": [r[\"id\"] for r in rows],\n40:         }\n41:     finally:\n42:         conn.close()\n43: \n44: \n45: def get_settled_ledger_reconciliation(target_date: str, db_path: str | Path | None = None) -> dict:\n46:     \"\"\"\n47:     Finance source-of-truth ledger calculation:\n48:     Counts ONLY `SETTLED` payments whose IST (+05:30) timestamp falls on `target_date`.\n49:     \"\"\"\n50:     seed_sandbox_data(db_path=db_path)\n51:     conn = get_connection(db_path)\n52:     try:\n53:         rows = conn.execute(\n54:             \"SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments\"\n55:         ).fetchall()\n56:         settled_total = 0.0\n57:         settled_ids: list[str] = []\n58:         excluded: list[dict] = []\n59: \n60:         for r in rows:\n61:             dt_utc = datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\"))\n62:             dt_ist = dt_utc.astimezone(IST)\n63:             ist_date = dt_ist.strftime(\"%Y-%m-%d\")\n64:             if ist_date != target_date:\n65:                 continue\n66:             if r[\"status\"] == \"SETTLED\":\n67:                 settled_total += float(r[\"amount_inr\"])\n68:                 settled_ids.append(r[\"id\"])\n69:             else:\n70:                 excluded.append({\"id\": r[\"id\"], \"status\": r[\"status\"], \"amount_inr\": float(r[\"amount_inr\"])})\n71: \n72:         return {\n73:             \"date_ist\": target_date,\n74:             \"settled_total_inr\": settled_total,\n75:             \"settled_count\": len(settled_ids),\n76:             \"settled_payment_ids\": settled_ids,\n77:             \"excluded_same_day_non_settled\": excluded,\n78:         }\n79:     finally:\n80:         conn.close()"
+              }
+            },
+            {
+              "tool": "update_classification",
+              "args": {
+                "classification": "bug",
+                "confidence": 0.97,
+                "rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+                "evidence": [
+                  "Log RECONCILIATION_VARIANCE delta=45000.0",
+                  "DB rows inspected=6",
+                  "services/collections.py lines 19-25"
+                ]
+              },
+              "result": {
+                "previous_classification": "pending",
+                "classification": "bug",
+                "reclassified": false,
+                "history_count": 1
+              }
+            },
+            {
+              "tool": "propose_code_fix_and_pr",
+              "args": {
+                "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+                "title": "Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+                "root_cause": "get_daily_collection_summary() counted REVERSED (PAY-04: 55,000) and FAILED (PAY-05: 20,000) payments and sliced paid_at_utc directly instead of converting to IST (+05:30), omitting PAY-06 (30,000).",
+                "target_file": "services/collections.py",
+                "target_snippet": "        rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE substr(paid_at_utc, 1, 10) = ?\n            \"\"\",\n            (target_date,),\n        ).fetchall()",
+                "replacement_snippet": "        all_rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE status = 'SETTLED'\n            \"\"\"\n        ).fetchall()\n        rows = [\n            r for r in all_rows\n            if datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\")).astimezone(IST).strftime(\"%Y-%m-%d\") == target_date\n        ]",
+                "regression_test_file": "tests/test_collections_regression.py",
+                "regression_test_content": "import unittest\nfrom sandbox_app.services.collections import get_daily_collection_summary, get_settled_ledger_reconciliation\n\nclass TestCollectionsRegression(unittest.TestCase):\n    def test_dashboard_matches_settled_ist_ledger(self):\n        summary = get_daily_collection_summary('2026-12-12')\n        recon = get_settled_ledger_reconciliation('2026-12-12')\n        self.assertEqual(summary['total_collected_inr'], recon['settled_total_inr'])\n        self.assertEqual(summary['payment_count'], recon['settled_count'])\n"
+              },
+              "result": {
+                "status": "pr_created_pending_approval",
+                "pr_id": "PR-8B8F1EEB",
+                "approval_id": "APR-79DEBD1F",
+                "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+                "files_changed": [
+                  "services/collections.py",
+                  "tests/test_collections_regression.py"
+                ],
+                "test_status": "PASSED",
+                "test_output": "test_ledger_reconciliation_settled_ist (test_collections.TestCollectionsService) ... ok\ntest_summary_structure (test_collections.TestCollectionsService) ... ok\ntest_dashboard_matches_settled_ist_ledger (test_collections_regression.TestCollectionsRegression) ... ok\ntest_after_7pm_blocked_by_compliance (test_dialer.TestDialerCompliance) ... ok\ntest_daytime_call_allowed (test_dialer.TestDialerCompliance) ... ok\ntest_opt_out_customer_blocked (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_enforces_hmac_security_invariant (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_succeeds_with_valid_secret (test_whatsapp.TestWhatsAppService) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.022s\n\nOK"
+              }
+            },
+            {
+              "tool": "create_ticket",
+              "args": {
+                "ticket_type": "engineering_bug",
+                "title": "Collections dashboard reconciliation mismatch (UTC vs IST & non-SETTLED rows)",
+                "description": "PR created in isolated workspace with regression test; awaiting engineer approval to merge.",
+                "assignee_team": "collections_engineering",
+                "acceptance_criteria": [
+                  "get_daily_collection_summary('2026-12-12') equals 245,000.0 INR",
+                  "REVERSED and FAILED payments are excluded",
+                  "All sandbox unit + regression tests pass"
+                ]
+              },
+              "result": {
+                "ticket_id": "TKT-3C985B21",
+                "status": "OPEN",
+                "assignee_team": "collections_engineering"
+              }
+            },
+            {
+              "tool": "update_ticket_status",
+              "args": {
+                "ticket_id": "TKT-3C985B21",
+                "status": "IN_REVIEW"
+              },
+              "result": {
+                "ticket_id": "TKT-3C985B21",
+                "status": "IN_REVIEW"
+              }
+            },
+            {
+              "tool": "schedule_followup",
+              "args": {
+                "ticket_id": "TKT-3C985B21",
+                "target_stakeholder": "Asha (Ops)",
+                "target_role": "ops_reporter",
+                "reason": "Validate reconciled dashboard total (245,000 INR) after PR merge.",
+                "due_in_hours": 4
+              },
+              "result": {
+                "followup_id": "FUP-F37D2584",
+                "status": "PENDING",
+                "target_stakeholder": "Asha (Ops)"
+              }
+            },
+            {
+              "tool": "record_learning",
+              "args": {
+                "kind": "resolved_bug",
+                "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+                "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+                "tags": [
+                  "collections",
+                  "settled",
+                  "ist",
+                  "timezone",
+                  "bug"
+                ]
+              },
+              "result": {
+                "knowledge_id": "KB-EEE95545",
+                "kind": "resolved_bug"
+              }
+            }
+          ]
+        },
+        "created_at": "2026-12-13T06:52:53.063692"
+      }
+    ],
+    "prd": null,
+    "conflicts": [],
+    "tickets": [
+      {
+        "id": "TKT-3C985B21",
+        "ticket_type": "engineering_bug",
+        "title": "Collections dashboard reconciliation mismatch (UTC vs IST & non-SETTLED rows)",
+        "description": "PR created in isolated workspace with regression test; awaiting engineer approval to merge.",
+        "status": "IN_REVIEW",
+        "assignee_team": "collections_engineering",
+        "blockers": [],
+        "dependencies": [],
+        "acceptance_criteria": [
+          "get_daily_collection_summary('2026-12-12') equals 245,000.0 INR",
+          "REVERSED and FAILED payments are excluded",
+          "All sandbox unit + regression tests pass"
+        ],
+        "reopen_count": 0
+      }
+    ],
+    "followups": [
+      {
+        "id": "FUP-F37D2584",
+        "ticket_id": "TKT-3C985B21",
+        "target_stakeholder": "Asha (Ops)",
+        "target_role": "ops_reporter",
+        "reason": "Validate reconciled dashboard total (245,000 INR) after PR merge.",
+        "status": "PENDING",
+        "due_at": "2026-12-13T10:52:53.059813"
+      }
+    ],
+    "pull_requests": [
+      {
+        "id": "PR-8B8F1EEB",
+        "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+        "title": "Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+        "root_cause": "get_daily_collection_summary() counted REVERSED (PAY-04: 55,000) and FAILED (PAY-05: 20,000) payments and sliced paid_at_utc directly instead of converting to IST (+05:30), omitting PAY-06 (30,000).",
+        "files_changed": [
+          "services/collections.py",
+          "tests/test_collections_regression.py"
+        ],
+        "diff_text": "--- a/sandbox_app/services/collections.py\n+++ b/sandbox_app/services/collections.py\n@@ -17,14 +17,17 @@\n     seed_sandbox_data(db_path=db_path)\n     conn = get_connection(db_path)\n     try:\n-        rows = conn.execute(\n+        all_rows = conn.execute(\n             \"\"\"\n             SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n             FROM payments\n-            WHERE substr(paid_at_utc, 1, 10) = ?\n-            \"\"\",\n-            (target_date,),\n+            WHERE status = 'SETTLED'\n+            \"\"\"\n         ).fetchall()\n+        rows = [\n+            r for r in all_rows\n+            if datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\")).astimezone(IST).strftime(\"%Y-%m-%d\") == target_date\n+        ]\n         total = sum(float(r[\"amount_inr\"]) for r in rows)\n         by_bucket: dict[str, float] = {}\n         for r in rows:\n--- a/sandbox_app/tests/test_collections_regression.py\n+++ b/sandbox_app/tests/test_collections_regression.py\n@@ -0,0 +1,9 @@\n+import unittest\n+from sandbox_app.services.collections import get_daily_collection_summary, get_settled_ledger_reconciliation\n+\n+class TestCollectionsRegression(unittest.TestCase):\n+    def test_dashboard_matches_settled_ist_ledger(self):\n+        summary = get_daily_collection_summary('2026-12-12')\n+        recon = get_settled_ledger_reconciliation('2026-12-12')\n+        self.assertEqual(summary['total_collected_inr'], recon['settled_total_inr'])\n+        self.assertEqual(summary['payment_count'], recon['settled_count'])\n",
+        "test_status": "PASSED",
+        "test_output": "test_ledger_reconciliation_settled_ist (test_collections.TestCollectionsService) ... ok\ntest_summary_structure (test_collections.TestCollectionsService) ... ok\ntest_dashboard_matches_settled_ist_ledger (test_collections_regression.TestCollectionsRegression) ... ok\ntest_after_7pm_blocked_by_compliance (test_dialer.TestDialerCompliance) ... ok\ntest_daytime_call_allowed (test_dialer.TestDialerCompliance) ... ok\ntest_opt_out_customer_blocked (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_enforces_hmac_security_invariant (test_whatsapp.TestWhatsAppService) ... ok\ntest_v3_strict_succeeds_with_valid_secret (test_whatsapp.TestWhatsAppService) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.022s\n\nOK",
+        "status": "PENDING_APPROVAL",
+        "reviewed_by": null
+      }
+    ],
+    "approvals": [
+      {
+        "id": "APR-79DEBD1F",
+        "action_type": "MERGE_PR",
+        "target_id": "PR-8B8F1EEB",
+        "required_roles": [
+          "engineer",
+          "admin"
+        ],
+        "summary": "Approve & merge PR-8B8F1EEB (fix/case-cad91b8b-collections-ist-settled): Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+        "status": "PENDING",
+        "decided_by": null,
+        "decision_note": ""
+      }
+    ],
+    "audit_logs": [
+      {
+        "id": "AUD-76299BAF",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "schedule_followup",
+        "details": {
+          "args": {
+            "ticket_id": "TKT-3C985B21",
+            "target_stakeholder": "Asha (Ops)",
+            "target_role": "ops_reporter",
+            "reason": "Validate reconciled dashboard total (245,000 INR) after PR merge.",
+            "due_in_hours": 4
+          },
+          "result_summary": "{'followup_id': 'FUP-F37D2584', 'status': 'PENDING', 'target_stakeholder': 'Asha (Ops)'}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062823"
+      },
+      {
+        "id": "AUD-4669EF4F",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "record_learning",
+        "details": {
+          "args": {
+            "kind": "resolved_bug",
+            "title": "Collections dashboard must filter SETTLED and group by IST (+05:30)",
+            "content": "Resolved UTC boundary & status-filter bug in sandbox_app/services/collections.py.",
+            "tags": [
+              "collections",
+              "settled",
+              "ist",
+              "timezone",
+              "bug"
+            ]
+          },
+          "result_summary": "{'knowledge_id': 'KB-EEE95545', 'kind': 'resolved_bug'}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062823"
+      },
+      {
+        "id": "AUD-E89CE99F",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "AGENT_TURN",
+        "action": "respond",
+        "details": {
+          "thread_id": "THR-EB317079",
+          "tools_called": [
+            "check_duplicate_cases",
+            "search_knowledge_base",
+            "inspect_sandbox_logs",
+            "call_sandbox_api",
+            "call_sandbox_api",
+            "query_sandbox_db",
+            "read_sandbox_code",
+            "update_classification",
+            "propose_code_fix_and_pr",
+            "create_ticket",
+            "update_ticket_status",
+            "schedule_followup",
+            "record_learning"
+          ],
+          "classification": "bug",
+          "case_status": "AWAITING_APPROVAL"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 94,
+        "created_at": "2026-12-13T06:52:53.062823"
+      },
+      {
+        "id": "AUD-A17F2560",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "create_ticket",
+        "details": {
+          "args": {
+            "ticket_type": "engineering_bug",
+            "title": "Collections dashboard reconciliation mismatch (UTC vs IST & non-SETTLED rows)",
+            "description": "PR created in isolated workspace with regression test; awaiting engineer approval to merge.",
+            "assignee_team": "collections_engineering",
+            "acceptance_criteria": [
+              "get_daily_collection_summary('2026-12-12') equals 245,000.0 INR",
+              "REVERSED and FAILED payments are excluded",
+              "All sandbox unit + regression tests pass"
+            ]
+          },
+          "result_summary": "{'ticket_id': 'TKT-3C985B21', 'status': 'OPEN', 'assignee_team': 'collections_engineering'}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062822"
+      },
+      {
+        "id": "AUD-261055C7",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "update_ticket_status",
+        "details": {
+          "args": {
+            "ticket_id": "TKT-3C985B21",
+            "status": "IN_REVIEW"
+          },
+          "result_summary": "{'ticket_id': 'TKT-3C985B21', 'status': 'IN_REVIEW'}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062822"
+      },
+      {
+        "id": "AUD-D369EB7C",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "update_classification",
+        "details": {
+          "args": {
+            "classification": "bug",
+            "confidence": 0.97,
+            "rationale": "Reproduced discrepancy between collections_summary (290,000 INR) and settled_reconciliation (245,000 INR). Root cause in sandbox_app/services/collections.py: query lacks status='SETTLED' filter and slices UTC instead of IST (+05:30).",
+            "evidence": [
+              "Log RECONCILIATION_VARIANCE delta=45000.0",
+              "DB rows inspected=6",
+              "services/collections.py lines 19-25"
+            ]
+          },
+          "result_summary": "{'previous_classification': 'pending', 'classification': 'bug', 'reclassified': False, 'history_count': 1}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062821"
+      },
+      {
+        "id": "AUD-C58EC4E4",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "propose_code_fix_and_pr",
+        "details": {
+          "args": {
+            "branch_name": "fix/case-cad91b8b-collections-ist-settled",
+            "title": "Fix daily collection summary to filter SETTLED status and convert UTC to IST",
+            "root_cause": "get_daily_collection_summary() counted REVERSED (PAY-04: 55,000) and FAILED (PAY-05: 20,000) payments and sliced paid_at_utc directly instead of converting to IST (+05:30), omitting PAY-06 (30,000).",
+            "target_file": "services/collections.py",
+            "target_snippet": "        rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE substr(paid_at_utc, 1, 10) = ?\n            \"\"\",\n            (target_date,),\n        ).fetchall()",
+            "replacement_snippet": "        all_rows = conn.execute(\n            \"\"\"\n            SELECT id, loan_id, amount_inr, status, paid_at_utc, bucket\n            FROM payments\n            WHERE status = 'SETTLED'\n            \"\"\"\n        ).fetchall()\n        rows = [\n            r for r in all_rows\n            if datetime.fromisoformat(r[\"paid_at_utc\"].replace(\"Z\", \"+00:00\")).astimezone(IST).strftime(\"%Y-%m-%d\") == target_date\n        ]",
+            "regression_test_file": "tests/test_collections_regression.py",
+            "regression_test_content": "import unittest\nfrom sandbox_app.services.collections import get_daily_collection_summary, get_settled_ledger_reconciliation\n\nclass TestCollectionsRegression(unittest.TestCase):\n    def test_dashboard_matches_settled_ist_ledger(self):\n        summary = get_daily_collection_summary('2026-12-12')\n        recon = get_settled_ledger_reconciliation('2026-12-12')\n        self.assertEqual(summary['total_collected_inr'], recon['settled_total_inr'])\n        self.assertEqual(summary['payment_count'], recon['settled_count'])\n"
+          },
+          "result_summary": "{'status': 'pr_created_pending_approval', 'pr_id': 'PR-8B8F1EEB', 'approval_id': 'APR-79DEBD1F', 'branch_name': 'fix/case-cad91b8b-collections-ist-settled', 'files_changed': ['services/collections.py', 'tests/test_collections_regression.py'], 'test_status': 'PASSED', 'test_output': 'test_ledger_reconciliation_settled_ist (test_collections.TestCollectionsService) ... ok\\ntest_summary_structure (test_collections.TestCollectionsService) ... ok\\ntest_dashboard_matches_settled_ist_ledger (test_collections_regression.TestCollectionsRegression) ... ok\\ntest_after_7pm_blocked_by_compliance (test_diale"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062821"
+      },
+      {
+        "id": "AUD-1D70984E",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "query_sandbox_db",
+        "details": {
+          "args": {
+            "sql": "SELECT id, amount_inr, status, paid_at_utc, bucket FROM payments ORDER BY paid_at_utc"
+          },
+          "result_summary": "{'row_count': 6, 'rows': [{'id': 'PAY-06', 'amount_inr': 30000.0, 'status': 'SETTLED', 'paid_at_utc': '2026-12-11T19:30:00Z', 'bucket': 'DPD_1_30'}, {'id': 'PAY-01', 'amount_inr': 85000.0, 'status': 'SETTLED', 'paid_at_utc': '2026-12-12T04:15:00Z', 'bucket': 'DPD_1_30'}, {'id': 'PAY-02', 'amount_inr': 60000.0, 'status': 'SETTLED', 'paid_at_utc': '2026-12-12T06:40:00Z', 'bucket': 'DPD_31_60'}, {'id': 'PAY-04', 'amount_inr': 55000.0, 'status': 'REVERSED', 'paid_at_utc': '2026-12-12T08:05:00Z', 'bucket': 'DPD_31_60'}, {'id': 'PAY-05', 'amount_inr': 20000.0, 'status': 'FAILED', 'paid_at_utc': '202"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062820"
+      },
+      {
+        "id": "AUD-11330915",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "read_sandbox_code",
+        "details": {
+          "args": {
+            "relative_path": "services/collections.py"
+          },
+          "result_summary": "{'path': 'services/collections.py', 'line_count': 80, 'content': '1: from datetime import datetime, timedelta, timezone\\n2: from pathlib import Path\\n3: \\n4: from sandbox_app.db import get_connection, seed_sandbox_data\\n5: \\n6: IST = timezone(timedelta(hours=5, minutes=30))\\n7: \\n8: \\n9: def get_daily_collection_summary(target_date: str, db_path: str | Path | None = None) -> dict:\\n10:     \"\"\"\\n11:     Returns collection dashboard summary for `target_date` (YYYY-MM-DD).\\n12: \\n13:     BUG (intentional for Scenario 1 investigation):\\n14:     1. Does not filter `status = \\'SETTLED\\'` (includes R"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062820"
+      },
+      {
+        "id": "AUD-6F211F63",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "call_sandbox_api",
+        "details": {
+          "args": {
+            "endpoint": "settled_reconciliation",
+            "params": {
+              "date": "2026-12-12"
+            }
+          },
+          "result_summary": "{'date_ist': '2026-12-12', 'settled_total_inr': 245000.0, 'settled_count': 4, 'settled_payment_ids': ['PAY-01', 'PAY-02', 'PAY-03', 'PAY-06'], 'excluded_same_day_non_settled': [{'id': 'PAY-04', 'status': 'REVERSED', 'amount_inr': 55000.0}, {'id': 'PAY-05', 'status': 'FAILED', 'amount_inr': 20000.0}]}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062819"
+      },
+      {
+        "id": "AUD-53760BB7",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "inspect_sandbox_logs",
+        "details": {
+          "args": {
+            "service": "collections_dashboard"
+          },
+          "result_summary": "{'count': 1, 'entries': [{'ts': '2026-12-12T11:30:05Z', 'level': 'WARN', 'service': 'collections_dashboard', 'event': 'RECONCILIATION_VARIANCE', 'date_ist': '2026-12-12', 'dashboard_total_inr': 290000.0, 'finance_settled_ledger_inr': 245000.0, 'delta_inr': 45000.0, 'note': 'Dashboard total diverges from settled ledger; check status filter and UTC->IST cutoff.'}]}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062818"
+      },
+      {
+        "id": "AUD-4F0D8139",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "call_sandbox_api",
+        "details": {
+          "args": {
+            "endpoint": "collections_summary",
+            "params": {
+              "date": "2026-12-12"
+            }
+          },
+          "result_summary": "{'date': '2026-12-12', 'timezone': 'UTC (BUG: dashboard uses raw paid_at_utc)', 'total_collected_inr': 290000.0, 'payment_count': 5, 'by_bucket': {'DPD_1_30': 155000.0, 'DPD_31_60': 115000.0, 'DPD_61_90': 20000.0}, 'included_payment_ids': ['PAY-01', 'PAY-02', 'PAY-03', 'PAY-04', 'PAY-05']}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062818"
+      },
+      {
+        "id": "AUD-3F5765D5",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "search_knowledge_base",
+        "details": {
+          "args": {
+            "query": "The collection dashboard is showing incorrect numbers.",
+            "limit": 4
+          },
+          "result_summary": "{'count': 4, 'items': [{'id': 'KB-DOC-001', 'kind': 'product_doc', 'title': 'FinPulse Collections & Dialer Existing Capabilities', 'content': '# FinPulse Collections & Dialer \u2014 Existing Product Capabilities\\n\\nLast updated: 2026-11-15\\nOwner: Core Collections Product Team\\n\\n## 1. Existing Modules\\n- **Collections Dashboard (`/collections/summary`)**: Aggregates daily recovered INR amounts by loan bucket (DPD 1-30, DPD 31-60, DPD 61-90). Known operational requirement: only `SETTLED` payments in `Asia/Kolkata` business day should count toward daily targets.\\n- **Outbound Dialer (`/dialer/call`)"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062817"
+      },
+      {
+        "id": "AUD-B9C9B2A8",
+        "actor": "aegis_agent",
+        "actor_role": "agent",
+        "event_type": "TOOL_CALL",
+        "action": "check_duplicate_cases",
+        "details": {
+          "args": {
+            "query": "The collection dashboard is showing incorrect numbers."
+          },
+          "result_summary": "{'matches': []}"
+        },
+        "model_used": "simulator-v1",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "created_at": "2026-12-13T06:52:53.062812"
+      }
+    ]
+  }
+}
