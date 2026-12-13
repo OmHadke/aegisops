@@ -26,10 +26,13 @@
     <div class="controls-right">
       <div class="provider-pill" id="providerBadge">Provider: loading...</div>
       <div class="rbac-box">
+        <input id="loginUser" type="text" placeholder="username" value="asha" size="8" />
+        <input id="loginPass" type="password" placeholder="password" size="8" />
+        <button id="loginBtn" type="button">Log in</button>
         <label for="actorName">User</label>
-        <input id="actorName" type="text" value="Asha (Ops Lead)" />
+        <input id="actorName" type="text" value="(not logged in)" readonly />
         <label for="actorRole">Role</label>
-        <select id="actorRole">
+        <select id="actorRole" disabled>
           <option value="ops_reporter">ops_reporter</option>
           <option value="product_manager">product_manager</option>
           <option value="engineer">engineer</option>

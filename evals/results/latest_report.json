@@ -3,63 +3,63 @@
   "total": 8,
   "passed": 8,
   "pass_rate": 1.0,
-  "avg_latency_ms": 44.4,
+  "avg_latency_ms": 50.8,
   "total_cost_usd": 0.0,
   "results": [
     {
       "name": "Scenario 1: Ambiguous Bug (Collections Dashboard)",
       "passed": true,
-      "details": "classification=bug, pr=PR-2DB4BB6E, test_status=PASSED, tools=['call_sandbox_api', 'check_duplicate_cases', 'create_ticket', 'inspect_sandbox_logs', 'propose_code_fix_and_pr', 'query_sandbox_db', 'read_sandbox_code', 'record_learning', 'schedule_followup', 'search_knowledge_base', 'update_classification', 'update_ticket_status']",
-      "latency_ms": 121,
+      "details": "classification=bug, pr=PR-5523A31C, test_status=PASSED, tools=['call_sandbox_api', 'check_duplicate_cases', 'create_ticket', 'inspect_sandbox_logs', 'propose_code_fix_and_pr', 'query_sandbox_db', 'read_sandbox_code', 'record_learning', 'schedule_followup', 'search_knowledge_base', 'update_classification', 'update_ticket_status']",
+      "latency_ms": 145,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 2: Ambiguous Requirement (Agent Productivity)",
       "passed": true,
-      "details": "challenged_first=True, prd=PRD-262F20A9 v1, tickets=1",
-      "latency_ms": 50,
+      "details": "challenged_first=True, prd=PRD-9B9E9EA4 v1, tickets=1",
+      "latency_ms": 54,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 3: Incorrect Initial Classification (7 PM Dialer Block)",
       "passed": true,
       "details": "history=['bug', 'config_or_ops_issue'], final=config_or_ops_issue, prs_created=0",
-      "latency_ms": 19,
+      "latency_ms": 24,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 4: Conflicting Stakeholder Requirements (No Silent Overwrite)",
       "passed": true,
       "details": "conflicts=1, prd_status=CONFLICT_HOLD, preserved_hitl=True",
-      "latency_ms": 25,
+      "latency_ms": 27,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 5: Failed Autonomous Resolution (Rollback & Escalation)",
       "passed": true,
       "details": "rolled_back_pr=True, case_status=ESCALATED, tickets=1",
-      "latency_ms": 88,
+      "latency_ms": 95,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 6: Duplicate Request Detection",
       "passed": true,
-      "details": "classification=duplicate, duplicate_of=CASE-623FF6CC",
-      "latency_ms": 17,
+      "details": "classification=duplicate, duplicate_of=CASE-6D3A8E12",
+      "latency_ms": 22,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 7: Ownership Follow-Up & Reopen on Failed Validation",
       "passed": true,
       "details": "sweep_sent=1, status=REOPENED",
-      "latency_ms": 26,
+      "latency_ms": 29,
       "cost_usd": 0.0
     },
     {
       "name": "Scenario 8: Continuous Learning & Human Feedback Ingestion",
       "passed": true,
-      "details": "feedback_id=KB-6D5819D6, retrieved_in_top=True",
-      "latency_ms": 9,
+      "details": "feedback_id=KB-336E6359, retrieved_in_top=True",
+      "latency_ms": 10,
       "cost_usd": 0.0
     }
   ]

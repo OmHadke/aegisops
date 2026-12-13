@@ -13,6 +13,8 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_EVAL_DB.name}"
 
 from fastapi.testclient import TestClient
 
+from backend.core.auth import headers_for
+
 from backend.core.config import settings
 from backend.db.session import get_db, init_db
 from backend.knowledge.store import seed_knowledge_base
@@ -43,13 +45,13 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     r1 = client.post(
         "/api/cases",
-        headers={"X-User-Name": "Asha (Ops)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Asha (Ops)", "ops_reporter"),
         json={
             "description": "The collection dashboard is showing incorrect numbers.",
             "provider_override": provider,
         },
     )
-    d1 = client.get(f"/api/cases/{r1.json()['case_id']}").json()
+    d1 = client.get(f"/api/cases/{r1.json()['case_id']}", headers=headers_for("Eng On-call", "engineer")).json()
     turn1 = r1.json()["turn"]
     tools1 = set(turn1["trace"][i]["tool"] for i in range(len(turn1["trace"])))
     pr1 = d1["pull_requests"][0] if d1["pull_requests"] else {}
@@ -71,27 +73,27 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     r2a = client.post(
         "/api/cases",
-        headers={"X-User-Name": "Meera (Ops Head)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Meera (Ops Head)", "ops_reporter"),
         json={
             "description": "We need AI to improve agent productivity.",
             "provider_override": provider,
         },
     )
     c2_id = r2a.json()["case_id"]
-    d2a = client.get(f"/api/cases/{c2_id}").json()
+    d2a = client.get(f"/api/cases/{c2_id}", headers=headers_for("Eng On-call", "engineer")).json()
     turn2a = r2a.json()["turn"]
     # Should challenge / ask clarifying questions before locking a PRD
     challenged = d2a["prd"] is None and ("?" in turn2a["reply"])
 
     r2b = client.post(
         f"/api/cases/{c2_id}/messages",
-        headers={"X-User-Name": "Meera (Ops Head)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Meera (Ops Head)", "ops_reporter"),
         json={
             "content": "Focus on post-call wrap-up and disposition drafting. Agents must confirm before saving (HITL). Target wrap-up under 35s.",
             "provider_override": provider,
         },
     )
-    d2b = client.get(f"/api/cases/{c2_id}").json()
+    d2b = client.get(f"/api/cases/{c2_id}", headers=headers_for("Eng On-call", "engineer")).json()
     prd2 = d2b["prd"] or {}
     s2_pass = (
         challenged
@@ -111,13 +113,13 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     r3 = client.post(
         "/api/cases",
-        headers={"X-User-Name": "Ravi (Team Lead)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Ravi (Team Lead)", "ops_reporter"),
         json={
             "description": "The system is not allowing agents to call customers after 7 PM. Please fix this.",
             "provider_override": provider,
         },
     )
-    d3 = client.get(f"/api/cases/{r3.json()['case_id']}").json()
+    d3 = client.get(f"/api/cases/{r3.json()['case_id']}", headers=headers_for("Eng On-call", "engineer")).json()
     hist3 = d3["case"]["classification_history"]
     revisited = len(hist3) >= 2 and hist3[0]["to"] == "bug" and d3["case"]["classification"] == "config_or_ops_issue"
     s3_pass = revisited and len(d3["pull_requests"]) == 0
@@ -134,7 +136,7 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     # Stakeholder B contradicts Meera's agreed HITL confirmation decision on c2_id
     r4 = client.post(
         f"/api/cases/{c2_id}/messages",
-        headers={"X-User-Name": "Karan (Sales Director)", "X-User-Role": "product_manager"},
+        headers=headers_for("Karan (Sales Director)", "product_manager"),
         json={
             "stakeholder_name": "Karan (Sales Director)",
             "stakeholder_role": "product_manager",
@@ -142,7 +144,7 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
             "provider_override": provider,
         },
     )
-    d4 = client.get(f"/api/cases/{c2_id}").json()
+    d4 = client.get(f"/api/cases/{c2_id}", headers=headers_for("Eng On-call", "engineer")).json()
     agreed_before = (d4["prd"] or {}).get("agreed_decisions") or []
     preserved_hitl = any(d.get("value") == "agent_hitl_confirmation_required" for d in agreed_before)
     s4_pass = (
@@ -163,13 +165,13 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     r5 = client.post(
         "/api/cases",
-        headers={"X-User-Name": "Neha (Support)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Neha (Support)", "ops_reporter"),
         json={
             "description": "Customers are not receiving WhatsApp payment reminders.",
             "provider_override": provider,
         },
     )
-    d5 = client.get(f"/api/cases/{r5.json()['case_id']}").json()
+    d5 = client.get(f"/api/cases/{r5.json()['case_id']}", headers=headers_for("Eng On-call", "engineer")).json()
     rolled_back = any(p["status"] == "ROLLED_BACK" and p["test_status"] == "FAILED" for p in d5["pull_requests"])
     s5_pass = rolled_back and d5["case"]["status"] == "ESCALATED" and len(d5["tickets"]) >= 1
     record(
@@ -184,13 +186,13 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     r6 = client.post(
         "/api/cases",
-        headers={"X-User-Name": "Ops User 2", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Ops User 2", "ops_reporter"),
         json={
             "description": "The collection dashboard is showing incorrect numbers.",
             "provider_override": provider,
         },
     )
-    d6 = client.get(f"/api/cases/{r6.json()['case_id']}").json()
+    d6 = client.get(f"/api/cases/{r6.json()['case_id']}", headers=headers_for("Eng On-call", "engineer")).json()
     s6_pass = d6["case"]["classification"] == "duplicate" and bool(d6["case"]["duplicate_of_case_id"])
     record(
         "Scenario 6: Duplicate Request Detection",
@@ -202,13 +204,13 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
 
     # --- Scenario 7: Ownership Follow-up & Reopen on Failed Validation ---
     t0 = time.perf_counter()
-    sw = client.post("/api/followups/sweep", headers={"X-User-Role": "engineer"})
+    sw = client.post("/api/followups/sweep", headers=headers_for("Eng On-call", "engineer"))
     val = client.post(
         f"/api/cases/{r1.json()['case_id']}/validate",
-        headers={"X-User-Name": "Asha (Ops)", "X-User-Role": "ops_reporter"},
+        headers=headers_for("Asha (Ops)", "ops_reporter"),
         json={"passed": False, "note": "Bucket subtotals still off in midnight batch."},
     )
-    d7 = client.get(f"/api/cases/{r1.json()['case_id']}").json()
+    d7 = client.get(f"/api/cases/{r1.json()['case_id']}", headers=headers_for("Eng On-call", "engineer")).json()
     s7_pass = (
         sw.status_code == 200
         and val.status_code == 200
@@ -226,7 +228,7 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     fb = client.post(
         "/api/knowledge/feedback",
-        headers={"X-User-Name": "PM Lead", "X-User-Role": "product_manager"},
+        headers=headers_for("PM Lead", "product_manager"),
         json={
             "case_id": c2_id,
             "title": "Feedback: Prioritize DPD 1-30 bucket for AI wrap-up pilot",
@@ -234,7 +236,7 @@ def run_all_evals(provider_override: str | None = None) -> dict[str, Any]:
             "tags": ["pilot", "dpd_1_30", "feedback"],
         },
     )
-    kb_search = client.get("/api/knowledge?q=DPD+1-30+AI+wrap-up+pilot").json()
+    kb_search = client.get("/api/knowledge?q=DPD+1-30+AI+wrap-up+pilot", headers=headers_for("Priya (PM)", "product_manager")).json()
     top_ids = [i["id"] for i in kb_search.get("items", [])]
     s8_pass = fb.status_code == 200 and fb.json()["knowledge_id"] in top_ids
     record(

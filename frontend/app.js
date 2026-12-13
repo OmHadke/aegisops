@@ -15,17 +15,38 @@ function showToast(msg, isError = false) {
   setTimeout(() => t.classList.add("hidden"), 4500);
 }
 
+let authToken = null;
+
+async function login() {
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("loginUser").value, password: $("loginPass").value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    authToken = data.token;
+    $("actorName").value = data.name;
+    $("actorRole").value = data.role;
+    $("loginPass").value = "";
+    showToast(`Logged in as ${data.name} (${data.role})`);
+    await loadCases();
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
 async function api(path, options = {}) {
   const headers = {
     "Content-Type": "application/json",
-    "X-User-Name": $("actorName").value || "Operations User",
-    "X-User-Role": $("actorRole").value || "ops_reporter",
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     ...(options.headers || {}),
   };
   const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `HTTP ${res.status}`);
+    throw new Error(res.status === 401 ? "Please log in" : data.detail || `HTTP ${res.status}`);
   }
   return data;
 }
@@ -600,5 +621,5 @@ $("runEvalsBtn").addEventListener("click", async () => {
 
 $("refreshMetricsBtn").addEventListener("click", loadEvalsAndMetrics);
 
+$("loginBtn").addEventListener("click", login);
 loadHealth();
-loadCases();
